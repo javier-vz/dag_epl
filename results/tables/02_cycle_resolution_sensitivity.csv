@@ -1,3 +1,7 @@
-resolution_strategy,edges_removed,resulting_dag,note
-remove_last_cycle_edge,"[[('Lomada_2025', 'CantoQespiCruz_2025'), ('CantoQespiCruz_2025', 'Escalerachayoq'), ('Escalerachayoq', 'Lomada_2025')]]",True,Default: remove last edge of detected cycle
-manual_review_needed,,PENDING,Ethnographic validation required for cycle edges
+dropped_edge,dropped_edge_rel,reproduces_article_config,V,E,sources,sinks,longest_path,L,Om_0,Om_phase,R,onset_length,absorbing_length,nullA_R_mean,nullA_z,nullA_p,nullB_R_mean,nullB_z,nullB_p
+Lomada_2025 -> CantoQespiCruz_2025,cross_frame,False,35,35,3,2,25,15,50,19,0.38,3,9,0.0488,9.61,0.005,0.169,8.97,0.002
+Lomada_2025 -> CantoQespiCruz_2025,cross_frame,False,35,35,3,2,25,25,80,19,0.2375,3,9,0.0305,9.61,0.005,0.1056,8.97,0.002
+CantoQespiCruz_2025 -> Escalerachayoq,intra_frame_order,False,35,35,3,3,25,15,50,18,0.36,2,9,0.0516,8.71,0.005,0.173,6.26,0.002
+CantoQespiCruz_2025 -> Escalerachayoq,intra_frame_order,False,35,35,3,3,25,25,84,18,0.2143,2,9,0.0307,8.71,0.005,0.103,6.26,0.002
+Escalerachayoq -> Lomada_2025,intra_frame_order,True,35,35,2,3,25,15,43,17,0.3953,8,9,0.0355,11.2,0.005,0.1805,10.7,0.002
+Escalerachayoq -> Lomada_2025,intra_frame_order,True,35,35,2,3,25,25,81,17,0.2099,8,9,0.0188,11.2,0.005,0.0958,10.7,0.002

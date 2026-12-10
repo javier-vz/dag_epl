@@ -1,6 +1,7 @@
 constraint_id,description,ethnographic_source,validated,notes
-C_q,"Global phase monotonicity: tieneOrden never regresses across full pilgrimage trajectory","",PENDING,"Required for PV-01"
-C_f,"Frame monotonicity: frame order never regresses","",PENDING,"Structurally redundant; computationally verified"
-dual_bonus,"Dual event-place nodes receive energy bonus 0.3","",PENDING,"Required for PV-04"
-lambda_q,"Phase-reset energy penalty = 2.0","",PENDING,"Required for PV-02"
-lambda_f,"Frame-reversal energy penalty = 3.0","",PENDING,"Required for PV-02"
+C_q,"Global phase monotonicity: tieneOrdenEvento never decreases along a path, including across frames","",PENDING,"PV-01; under C_lex R=1"
+C_f,"Frame monotonicity: tieneOrden never decreases along a path","",PENDING,"Excludes no path in this graph"
+cycle_break,"Which edge of Lomada_2025 -> CantoQespiCruz_2025 -> Escalerachayoq -> Lomada_2025 is removed","",PENDING,"PV-03; article default drops Escalerachayoq -> Lomada_2025"
+lambda_q,"Phase-reset energy penalty = 2.0","",PENDING,"PV-02; sets beta*"
+lambda_f,"Frame-reversal energy penalty = 3.0","",PENDING,"No effect: no path reverses frame order"
+dual_bonus,"Energy bonus 0.5 when an endpoint is typed EventoRitual and Lugar","",PENDING,"PV-04; shifts beta* by 0.18"

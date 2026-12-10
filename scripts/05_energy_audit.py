@@ -6,7 +6,11 @@ Sweeps lambda_q and lambda_f, computes beta* and ΔH for each.
 Also computes per-path energy decomposition.
 """
 import sys
-sys.path.insert(0, "src")
+from pathlib import Path as _P
+import os as _os
+_ROOT = _P(__file__).resolve().parent.parent
+sys.path.insert(0, str(_ROOT / "src"))
+_os.chdir(_ROOT)
 import json
 import numpy as np
 import pandas as pd
@@ -23,7 +27,8 @@ from ritualdag.energy import path_energy, thermodynamic_curves, DEFAULT_PARAMS
 
 OUT = Path("results/figures")
 OUT_CSV = Path("results/tables")
-TTL = "data/raw/qoyllurity.ttl"
+from ritualdag.loader import DEFAULT_TTL
+TTL = DEFAULT_TTL
 
 print("=" * 60)
 print("ETAPA 05 — Auditoría del modelo energético")
@@ -166,7 +171,7 @@ report = {
                             float(df_sweep["beta_star_cv"].max())],
     },
 }
-with open(OUT_CSV / "05_energy_audit_report.json", "w") as f:
+with open(OUT_CSV / "05_energy_audit_report.json", "w", encoding="utf-8") as f:
     json.dump(report, f, indent=2)
 
 print("\n" + "=" * 60)

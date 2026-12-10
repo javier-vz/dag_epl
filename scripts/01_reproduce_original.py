@@ -26,9 +26,8 @@ import numpy as np
 
 # ─── Paths ───────────────────────────────────────────────────────────────────
 DATA_RAW = ROOT / "data" / "raw"
-TTL_PATH = DATA_RAW / "qoyllurity.ttl"
-if not TTL_PATH.exists():
-    TTL_PATH = DATA_RAW / "Qoyllurity.ttl"
+from ritualdag.loader import DEFAULT_TTL
+TTL_PATH = DEFAULT_TTL
 
 OUT_DIR = ROOT / "results" / "tables"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -40,19 +39,24 @@ print("=" * 60)
 
 g, entities = load_ttl(TTL_PATH)
 n_triples = triple_count(g)
-n_individuals = sum(1 for eid, ent in entities.items()
-                    if any(t not in {"Class","ObjectProperty","DatatypeProperty",
-                                     "OntologyProperty","Ontology","AnnotationProperty"}
-                           for t in ent["types"]) and ent["types"])
+from rdflib.namespace import RDF as _RDF, OWL as _OWL
+# owl:NamedIndividual declarations (the article's "74 individuals")
+n_individuals = len(set(g.subjects(_RDF.type, _OWL.NamedIndividual)))
 
-n_events = sum(1 for ent in entities.values() if ent["is_event"])
+# The 7 frame individuals are also typed EventoRitual; the article's
+# "28 events" are EventoRitual individuals that are not frames.
+n_eventoritual_all = sum(1 for ent in entities.values() if ent["is_event"])
+n_events = sum(1 for ent in entities.values() if ent["is_event"] and not ent["is_frame"])
+n_events_in_frame = sum(1 for ent in entities.values()
+                        if ent["is_event"] and not ent["is_frame"] and ent.get("frames"))
 n_frames = sum(1 for ent in entities.values() if ent["is_frame"])
 n_dual   = sum(1 for ent in entities.values() if ent["is_dual"])
 
 print(f"\n--- RDF Statistics ---")
 print(f"  Triples total              : {n_triples}")
 print(f"  Named individuals (~)      : {n_individuals}")
-print(f"  Ritual events (EventoRitual): {n_events}")
+print(f"  EventoRitual (all, incl. 7 frames): {n_eventoritual_all}")
+print(f"  Ritual events (excl. frames): {n_events}  (in >=1 frame: {n_events_in_frame})")
 print(f"  Temporal frames            : {n_frames}")
 print(f"  Dual event-place nodes     : {n_dual}")
 
@@ -171,10 +175,17 @@ dH0 = thermo["H"][0] - thermo_sem["H"][0]
 print(f"    = {thermo['H'][0]:.4f} - {thermo_sem['H'][0]:.4f} = {dH0:.4f} nats  (claimed: 0.928)")
 
 CLAIMED_THERMO = {"beta_star": 1.03, "dH0": 0.928}
-if abs(beta_star - 1.03) > 0.15:
-    discrepancies["beta_star"] = {"claimed": 1.03, "found": float(beta_star)}
-if abs(dH0 - 0.928) > 0.05:
-    discrepancies["dH0"] = {"claimed": 0.928, "found": float(dH0)}
+# Tolerance = rounding of the published value (2 decimals for beta*, 3 for dH0)
+# plus grid resolution; anything beyond that is reported, not absorbed.
+grid_step = float(betas[1] - betas[0])
+if abs(beta_star - 1.03) > 0.005 + grid_step:
+    discrepancies["beta_star"] = {
+        "claimed": 1.03, "found": round(float(beta_star), 3),
+        "note": "Energy function in src/ritualdag/energy.py reproduces dH0 and the "
+                "three energy levels (0, 1.7, 3.7) but not beta*=1.03; the "
+                "parameterisation that produced 1.03 is not in the provided scripts."}
+if abs(dH0 - 0.928) > 0.0005 + 1e-9:
+    discrepancies["dH0"] = {"claimed": 0.928, "found": round(float(dH0), 4)}
 
 # ─── Save outputs ─────────────────────────────────────────────────────────────
 result = {
@@ -199,12 +210,12 @@ result = {
     "discrepancies": discrepancies,
 }
 
-with open(OUT_DIR / "01_original_reproduction.json", "w") as f:
+with open(OUT_DIR / "01_original_reproduction.json", "w", encoding="utf-8") as f:
     json.dump(result, f, indent=2)
 print(f"\n  Saved: results/tables/01_original_reproduction.json")
 
 # Save paths CSV
-with open(OUT_DIR / "01_original_paths.csv", "w", newline="") as f:
+with open(OUT_DIR / "01_original_paths.csv", "w", newline="", encoding="utf-8") as f:
     writer = csv.writer(f)
     writer.writerow(["path_id", "length", "n_nodes", "energy", "admissible",
                      "violates_Cf", "violates_Cq", "phase_resets", "path_str"])
@@ -220,7 +231,7 @@ with open(OUT_DIR / "01_original_paths.csv", "w", newline="") as f:
 print(f"  Saved: results/tables/01_original_paths.csv")
 
 # Node inventory
-with open(OUT_DIR / "01_node_inventory.csv", "w", newline="") as f:
+with open(OUT_DIR / "01_node_inventory.csv", "w", newline="", encoding="utf-8") as f:
     writer = csv.writer(f)
     writer.writerow(["node_id", "is_event", "is_place", "is_dual", "is_frame",
                      "frame", "order_q", "frame_order_f", "types"])
@@ -233,7 +244,7 @@ with open(OUT_DIR / "01_node_inventory.csv", "w", newline="") as f:
 print(f"  Saved: results/tables/01_node_inventory.csv")
 
 # Edge inventory
-with open(OUT_DIR / "01_edge_inventory.csv", "w", newline="") as f:
+with open(OUT_DIR / "01_edge_inventory.csv", "w", newline="", encoding="utf-8") as f:
     writer = csv.writer(f)
     writer.writerow(["source", "target", "rel"])
     for u, v, d in G.edges(data=True):

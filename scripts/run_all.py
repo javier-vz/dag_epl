@@ -4,6 +4,7 @@ run_all.py — Execute all analysis stages in order.
 Usage: python scripts/run_all.py [--stages 1,2,3] [--skip 7]
 """
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -27,9 +28,11 @@ def run_stage(n, script_dir):
     print(f"Running stage {n:02d}: {SCRIPTS[n]}")
     print(f"{'='*60}")
     t0 = datetime.now()
+    env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8", MPLBACKEND="Agg")
     result = subprocess.run(
         [sys.executable, str(script)],
         cwd=script_dir.parent,
+        env=env,
     )
     elapsed = (datetime.now() - t0).total_seconds()
     status = "OK" if result.returncode == 0 else "FAILED"

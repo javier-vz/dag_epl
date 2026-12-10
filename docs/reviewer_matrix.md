@@ -4,13 +4,13 @@ This document maps each EPL reviewer comment to the analysis stage that addresse
 
 | Comment | Stage | Script | Key Output |
 |---------|-------|--------|------------|
-| R1.1 Reproducibility | 01 | 01_reproduce_original.py | 01_reproduction_results.json |
+| R1.1 Reproducibility | 01 | 01_reproduce_original.py | 01_original_reproduction.json |
 | R1.2 Code availability | — | All scripts provided | README.md |
-| R1.3 Data provenance | — | data/raw/qoyllurity.ttl | data_dictionary.md |
+| R1.3 Data provenance | — | data/raw/qoyllurity_2025_article.ttl (SHA-256 pinned) | data_dictionary.md |
 | R1.4 Constraint justification | 03 | 03_compare_constraints.py | 03_constraint_comparison.csv |
 | R1.5 Terminology | — | Manuscript v2.5 | — |
-| R2.1 Null models | 07 | 07_null_models.py | 07_null_model_summary.csv |
-| R2.2 Topology sensitivity | 04 | 04_path_robustness.py | 04_edge_removal_sensitivity.csv |
+| R2.1 Null models | 07 | 07_null_models.py | 07_null_model_summary.csv, 07_null_model_summary_full_length.csv |
+| R2.2 Topology sensitivity | 02, 04 | 02_audit_backbone.py, 04_path_robustness.py | 02_cycle_resolution_sensitivity.csv, 04_edge_removal_sensitivity.csv |
 | R2.3 Length sensitivity | 04 | 04_path_robustness.py | 04_length_sweep.csv |
 | R2.4 C_lex alternative | 03 | 03_compare_constraints.py | 03_constraint_comparison.csv |
 | R2.5 Energy parameters | 05 | 05_energy_audit.py | 05_energy_parameter_sweep.csv |

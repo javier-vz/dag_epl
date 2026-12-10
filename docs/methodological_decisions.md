@@ -1,96 +1,105 @@
-# Methodological Decisions
+# Methodological decisions
 
-This document records every methodological decision made in the reanalysis,
-with rationale. Decisions requiring ethnographic validation are flagged.
+Every decision in the reanalysis, with its rationale and status. Decisions that
+need ethnographic or ontological judgement point to `pending_human_validation.md`.
 
-## 1. TTL file selection
+## 1. Input graph
 
-**Decision:** Use `data/raw/qoyllurity.ttl` (original 2025 file from the article).
+**Decision.** Only `data/raw/qoyllurity_2025_article.ttl` is read. Its SHA-256
+(computed after normalising CRLF to LF) is pinned in `ritualdag.loader`, and
+`load_ttl()` rejects any other file.
 
-**Rationale:** The integrity constraint in the research plan prohibits using
-newer versions of the ethnographic graph.
+**Rationale.** This file has 746 triples and 74 `owl:NamedIndividual`
+declarations, the values reported in the article. A second file with a
+case-only name difference (`Qoyllurity.ttl`, 1,060 triples, 87 individuals) was
+among the inputs. It is a different version of the graph and was removed from
+the repository: the research plan forbids new graph versions, and on Windows
+the two names collide.
 
-**Status:** Verified (SHA-256 matches original).
+**Status.** Enforced by code and by `test_other_ttl_version_rejected`.
 
----
+## 2. Determinism
 
-## 2. Max path length L=15
+**Decision.** Every iteration over RDF triples, nodes, frames and events is
+sorted. Permutation null models sort their node lists before shuffling.
 
-**Decision:** Enumerate paths up to length 15, as in the original article.
+**Rationale.** The original scripts iterate in rdflib/set order, which depends on
+`PYTHONHASHSEED`. Run on the article TTL, `legacy/dag_deep_analysis.py` gives
+43/17 paths and β* = 1.031 with seed 1, and 50/19 paths and β* = 1.182 with seed 3.
 
-**Rationale:** The article defines Ω₀ at L=15. Stage 04 shows that extending
-to L=25 or L=30 adds no new admissible paths (|Ω_phase|=17 is stable above L=9),
-confirming that the choice of L=15 captures the full semantically-admissible space.
+**Status.** Enforced by `test_dag_independent_of_hash_seed`.
 
-**Status:** Computationally verified.
+## 3. Cycle resolution
 
----
+**Fact.** The raw construction contains exactly one cycle,
+`Lomada_2025 → CantoQespiCruz_2025 → Escalerachayoq → Lomada_2025`. It arises
+because `Lomada_2025` is the last event (q = 5) of both frame 5
+(`Dia4_MartesDescensoYLomada`) and frame 6 (`NocheMartesMiercoles_Lomada`).
 
-## 3. C_q as the operative constraint
+**Decision.** The removed edge is explicit (`drop_edges` in `build_dag`), and the
+code never removes an edge silently. The default is
+`ARTICLE_CYCLE_BREAK = (Escalerachayoq, Lomada_2025)` because it is the
+configuration that produced the published numbers. It is the default **only**
+for the reproduction, and it is not an ethnographic claim.
 
-**Decision:** C_q (global phase monotonicity) is the primary constraint.
-C_f is included for completeness but is structurally redundant.
+**Sensitivity.** Stage 02 computes all three options
+(`results/tables/02_cycle_resolution_sensitivity.csv`). |Ω₀|, |Ω_phase|, R and
+ℓ_on change between them; ℓ_abs = 9 and significance against both null models do not.
 
-**Rationale:** Stage 03 shows C_f kills zero additional paths beyond C_q.
-Under C_f alone, R=1.000.
+**Status.** [PENDING_VALIDATION PV-03]
 
-**Ethnographic implication:** C_q encodes that the global ritual phase counter
-(tieneOrden values) never regresses across the entire pilgrimage trajectory.
-This is a strong claim about Andean ritual temporality.
+## 4. Truncation length L
 
-**Status:** Computationally certain. [PENDING_VALIDATION: ethnographic justification]
+**Decision.** L = 15 is used to reproduce the article; L = 25 (the longest DAG
+path, i.e. the complete path space) is reported alongside it in stages 04 and 07.
 
----
+**Finding.** |Ω_phase| = 17 for every L ≥ 8, but |Ω₀| grows until L = 25, so
+R = 0.395 at L = 15 and 0.210 at L = 25. R is a property of the truncation, not
+of the graph alone. The null-model z-scores are identical at both lengths.
 
-## 4. Energy parameter defaults (λ_q=2.0, λ_f=3.0)
+**Status.** Computed. The manuscript needs to state and justify L (editorial).
 
-**Decision:** Use DEFAULT_PARAMS from the original article.
+## 5. Constraints
 
-**Rationale:** These are the published values. Stage 05 shows β* is insensitive
-to λ_f (all admitted paths have zero frame-reversal cost), and sensitive to λ_q.
+C_q (global phase monotonicity) is the only active constraint. C_f and C_lex
+admit all 43 paths at L = 15. Choosing C_q over C_lex is a substantive claim
+about ritual time. [PENDING_VALIDATION PV-01]
 
-**Status:** [PENDING_VALIDATION: calibration rationale]
+## 6. Energy model
 
----
+**Decision.** `ritualdag.energy` is a verbatim port of `TRANSITION_COSTS` and
+`fine_edge_energy` from `legacy/dag_deep_analysis.py` (λ_q = 2.0, λ_f = 3.0,
+frame-forward bonus 0.2, dual bonus 0.5, 17-entry transition matrix).
 
-## 5. Null model design
+**Correction log.** The first version of this repository used a
+reimplementation with different values (dual bonus 0.3, forward bonus 0.1, nine
+transition costs changed). It gave β* = 0.955 instead of 1.03. That was a
+porting error and has been replaced; `test_energy_matches_original_script` now
+compares energies path by path.
 
-**Decision:** Two null models:
-- Null A: global permutation of (frame_order, order) across all DAG nodes
-- Null B: intra-frame permutation of (order) within each frame
+**Finding.** λ_f has no effect on any result, because no path in Ω₀ reverses
+frame order. β* scales roughly as 1/λ_q. [PENDING_VALIDATION PV-02]
 
-**Rationale:** Null A tests whether topology alone predicts R.
-Null B tests whether within-frame structure alone predicts R.
-Both are more conservative (more similar to empirical) than a uniform random baseline.
+## 7. Null models
 
-**Status:** Computationally verified. z>10 for both.
+- Null A: global permutation of `tieneOrden` (f) and `tieneOrdenEvento` (q)
+  values among DAG nodes, N = 200 (as in the original `null.py`).
+- Null B: permutation of q within each frame, keeping frame membership, N = 2000.
 
----
+Both keep the topology fixed. p = (n_exceeding + 1)/(N + 1). Seeds are fixed (42 + i, 100 + i).
 
-## 6. Cycle handling
+## 8. Counting conventions
 
-**Decision:** Remove cycle-creating edges (one cycle detected: Lomada_2025 → CantoQespiCruz_2025 → Escalerachayoq → Lomada_2025).
+- Individuals: `owl:NamedIndividual` declarations (74).
+- Events: `EventoRitual` individuals excluding the 7 frames, which are also typed
+  `EventoRitual` (35 − 7 = 28).
+- An event's reported "frame" is its earliest frame; all memberships are kept in `frames`.
 
-**Rationale:** A DAG is required for path enumeration. The cycle is likely
-an RDF modelling artefact (Lomada_2025 is a dual node with complex temporal role).
+## 9. Integrity
 
-**Status:** [PENDING_VALIDATION: ontological review of cycle nodes]
-
----
-
-## 7. Energy component decomposition
-
-**Decision:** Four additive components: type-transition, frame, phase-reset, dual-bonus.
-
-**Rationale:** Follows the article's energy function definition.
-
-**Status:** Computationally verified. All admitted paths have E=0.
-
----
-
-## 8. No result fabrication
-
-**Confirmed:** No ethnographic evidence, field observations, ritual constraints,
-temporal relations, or parameter values have been invented or selected to
-reproduce the published values. Negative results (structural redundancy of C_f,
-small dual-node effect on β*) are reported as-is.
+No ethnographic evidence, temporal relation, field observation or constraint has
+been added. No parameter, representation or null model was chosen for its
+effect on the results. Where the default reproduces the article (cycle break,
+L = 15), the alternatives are computed and reported next to it. Negative findings
+(R depends on L and on single edges; ℓ_on = 8 depends on the cycle break; λ_f is
+inert) are reported as they are.

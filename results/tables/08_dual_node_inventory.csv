@@ -1,6 +1,6 @@
 id,label,frame,order,in_dag,paths_through,sem_paths_through
-Lomada_2025,,Dia4_MartesDescensoYLomada,5,True,1,0
-IntiAlabado_2025,,Dia5_MiercolesAlba,1,True,0,0
-Pachakunapata,,Dia3_LunesAscenso,3,True,11,0
 Escalerachayoq,,NocheMartesMiercoles_Lomada,2,True,0,0
+IntiAlabado_2025,,Dia5_MiercolesAlba,1,True,0,0
+Lomada_2025,,Dia4_MartesDescensoYLomada,5,True,1,0
+Pachakunapata,,Dia3_LunesAscenso,3,True,11,0
 ViajeVehicular_Paucartambo_Mahuayani_2025,,Dia2_DomingoPartida,8,True,28,2

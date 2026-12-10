@@ -3,7 +3,11 @@ Core unit tests for the ritualdag package.
 Run with: pytest tests/
 """
 import sys
-sys.path.insert(0, "src")
+from pathlib import Path as _P
+import os as _os
+_ROOT = _P(__file__).resolve().parent.parent
+sys.path.insert(0, str(_ROOT / "src"))
+_os.chdir(_ROOT)
 import pytest
 import networkx as nx
 from ritualdag.loader import load_ttl
@@ -12,7 +16,8 @@ from ritualdag.paths import enumerate_paths, apply_constraint, survival_stats
 from ritualdag.energy import path_energy, thermodynamic_curves, DEFAULT_PARAMS
 import numpy as np
 
-TTL = "data/raw/qoyllurity.ttl"
+from ritualdag.loader import DEFAULT_TTL
+TTL = DEFAULT_TTL
 
 @pytest.fixture(scope="module")
 def kg():
@@ -153,3 +158,55 @@ class TestEnergy:
         thermo = thermodynamic_curves(all_p, entities, betas)
         delta_H = thermo["entropy"][0] - thermo["entropy"][-1]
         assert abs(delta_H - 0.928) < 0.01
+
+
+# ─── Reproducibility and fidelity to the original scripts ────────────────────
+
+import subprocess, importlib.util, os
+
+def test_dag_independent_of_hash_seed():
+    """The original scripts gave 43/17 or 50/19 depending on PYTHONHASHSEED."""
+    code = ("import sys; sys.path.insert(0, 'src');"
+            "from ritualdag.loader import load_ttl; from ritualdag.dag import build_dag;"
+            "from ritualdag.paths import enumerate_paths, apply_constraint;"
+            "g, e = load_ttl(); G, _ = build_dag(g, e); P = enumerate_paths(G, max_length=15);"
+            "print(sorted(G.edges()), len(P), len(apply_constraint(P, e, 'Cq')))")
+    outs = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
+                           env=dict(os.environ, PYTHONHASHSEED=str(h)), check=True).stdout
+            for h in (1, 3, 6)}
+    assert len(outs) == 1
+
+
+def test_other_ttl_version_rejected(tmp_path):
+    from ritualdag.loader import DEFAULT_TTL
+    other = tmp_path / "other.ttl"
+    other.write_bytes(DEFAULT_TTL.read_bytes() + b"\n# modified\n")
+    with pytest.raises(ValueError):
+        load_ttl(other)
+
+
+def test_all_cycle_breaks_give_dag():
+    from ritualdag.dag import CYCLE_EDGES
+    g, entities = load_ttl(TTL)
+    for edge in CYCLE_EDGES:
+        G, _ = build_dag(g, entities, drop_edges=[edge])
+        assert nx.is_directed_acyclic_graph(G)
+        assert G.number_of_nodes() == 35 and G.number_of_edges() == 35
+
+
+def test_energy_matches_original_script(paths):
+    """energy.py must reproduce legacy/dag_deep_analysis.py fine_path_energy."""
+    all_p, _, entities = paths
+    spec = importlib.util.spec_from_file_location(
+        "legacy_deep", _ROOT / "legacy" / "dag_deep_analysis.py")
+    legacy = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(legacy)
+    for p in all_p:
+        assert abs(path_energy(p, entities) - legacy.fine_path_energy(p, entities)) < 1e-12
+
+
+def test_beta_star_matches_article(paths):
+    all_p, _, entities = paths
+    betas = np.linspace(0.01, 15.0, 500)   # grid of the original script
+    C = thermodynamic_curves(all_p, entities, betas)["heat_capacity"]
+    assert abs(betas[np.argmax(C)] - 1.03) < 0.005

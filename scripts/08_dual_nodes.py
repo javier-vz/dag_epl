@@ -6,7 +6,11 @@ Identifies dual nodes, their position in paths, their energy contribution.
 Tests whether removal of dual-node bonus changes thermodynamic conclusions.
 """
 import sys
-sys.path.insert(0, "src")
+from pathlib import Path as _P
+import os as _os
+_ROOT = _P(__file__).resolve().parent.parent
+sys.path.insert(0, str(_ROOT / "src"))
+_os.chdir(_ROOT)
 import json
 import numpy as np
 import pandas as pd
@@ -22,7 +26,8 @@ from ritualdag.energy import path_energy, thermodynamic_curves, DEFAULT_PARAMS
 
 OUT = Path("results/figures")
 OUT_CSV = Path("results/tables")
-TTL = "data/raw/qoyllurity.ttl"
+from ritualdag.loader import DEFAULT_TTL
+TTL = DEFAULT_TTL
 
 print("=" * 60)
 print("ETAPA 08 — Análisis de nodos duales (evento-lugar)")
@@ -159,7 +164,7 @@ report = {
     "mean_dual_nodes_admitted": float(df_paths[df_paths["admitted"]]["n_dual_nodes"].mean()),
     "mean_dual_nodes_rejected": float(df_paths[~df_paths["admitted"]]["n_dual_nodes"].mean()),
 }
-with open(OUT_CSV / "08_dual_nodes_report.json", "w") as f:
+with open(OUT_CSV / "08_dual_nodes_report.json", "w", encoding="utf-8") as f:
     json.dump(report, f, indent=2)
 
 print("\n" + "=" * 60)

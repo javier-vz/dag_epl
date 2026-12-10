@@ -27,9 +27,8 @@ from ritualdag.energy import boltzmann_entropy, path_energy
 from ritualdag.nullmodels import permute_attributes_global, permute_order_within_frames
 
 DATA_RAW = ROOT / "data" / "raw"
-TTL_PATH = DATA_RAW / "qoyllurity.ttl"
-if not TTL_PATH.exists():
-    TTL_PATH = DATA_RAW / "Qoyllurity.ttl"
+from ritualdag.loader import DEFAULT_TTL
+TTL_PATH = DEFAULT_TTL
 
 OUT_T = ROOT / "results" / "tables"
 OUT_F = ROOT / "results" / "figures"
@@ -203,7 +202,7 @@ summary = {
     "empirical_R": float(R_emp),
 }
 
-with open(OUT_T / "07_null_model_summary.csv", "w", newline="") as f:
+with open(OUT_T / "07_null_model_summary.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["model","n_perm","R_mean","R_std","z_score","p_value","n_exceeding"])
     for model, res in summary.items():
@@ -213,7 +212,7 @@ with open(OUT_T / "07_null_model_summary.csv", "w", newline="") as f:
                     f"{res['z_score']:.2f}", f"{res['p_value']:.4f}", res["n_exceeding"]])
 print("  Saved: 07_null_model_summary.csv")
 
-with open(OUT_T / "07_empirical_significance.csv", "w", newline="") as f:
+with open(OUT_T / "07_empirical_significance.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["statistic","value"])
     w.writerow(["empirical_R", R_emp])
@@ -221,6 +220,41 @@ with open(OUT_T / "07_empirical_significance.csv", "w", newline="") as f:
     w.writerow(["null_A_p", p_A])
     w.writerow(["null_B_z", z_B])
     w.writerow(["null_B_p", p_B])
+
+# ─── Sensitivity: same null models on the complete (untruncated) path space ──
+# Stage 04 shows R depends on the truncation length. The article uses L=15;
+# the longest DAG path is 25, so L=25 enumerates every source-rooted path.
+# Same permutation seeds and N as above; only R is recomputed.
+import networkx as _nx
+L_FULL = _nx.dag_longest_path_length(G)
+print(f"\n--- Sensitivity: null models on the full path space (L={L_FULL}) ---")
+paths_full = enumerate_paths(G, max_length=L_FULL)
+R_emp_full = sum(1 for p in paths_full if Cf_Cq(p, entities)) / len(paths_full)
+print(f"  Empirical at L={L_FULL}: |Ω0|={len(paths_full)}, R={R_emp_full:.4f}")
+
+rows_full = []
+for name, n_perm, seed0, permfn in (
+    ("null_A", N_PERM_HIST, 42,
+     lambda s: permute_attributes_global(entities, nodes_in_dag, seed=s)),
+    ("null_B", N_PERM_NEW, 100,
+     lambda s: permute_order_within_frames(entities, nodes_in_dag, frame_events, seed=s)),
+):
+    Rn = np.array([sum(1 for p in paths_full if Cf_Cq(p, permfn(seed0 + i))) / len(paths_full)
+                   for i in range(n_perm)])
+    n_ex = int(np.sum(Rn >= R_emp_full))
+    z = (R_emp_full - Rn.mean()) / (Rn.std() + 1e-12)
+    pval = (n_ex + 1) / (n_perm + 1)
+    print(f"  {name}: R_null={Rn.mean():.4f} ± {Rn.std():.4f}, z={z:.2f}, p={pval:.4f}, "
+          f"exceeding={n_ex}/{n_perm}")
+    rows_full.append([name, L_FULL, n_perm, f"{R_emp_full:.4f}", f"{Rn.mean():.4f}",
+                      f"{Rn.std():.4f}", f"{z:.2f}", f"{pval:.4f}", n_ex])
+
+with open(OUT_T / "07_null_model_summary_full_length.csv", "w", newline="", encoding="utf-8") as f:
+    w = csv.writer(f)
+    w.writerow(["model", "L", "n_perm", "R_empirical", "R_mean", "R_std",
+                "z_score", "p_value", "n_exceeding"])
+    w.writerows(rows_full)
+print("  Saved: 07_null_model_summary_full_length.csv")
 
 print(f"\n{'='*60}")
 print("Etapa 07 completada.")

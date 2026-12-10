@@ -3,10 +3,14 @@ ETAPA 04 — Robustez del espacio de caminos
 Addresses: R2.2 (sensitivity of R to topology), R2.3 (edge removal robustness)
 
 For each edge, removes it and recomputes |Ω_DAG|, |Ω_sem|, R.
-Also sweeps max_length to show R(ℓ) is stable.
+Also sweeps max_length to measure how R depends on the truncation length.
 """
 import sys
-sys.path.insert(0, "src")
+from pathlib import Path as _P
+import os as _os
+_ROOT = _P(__file__).resolve().parent.parent
+sys.path.insert(0, str(_ROOT / "src"))
+_os.chdir(_ROOT)
 import json
 import numpy as np
 import pandas as pd
@@ -21,7 +25,8 @@ from ritualdag.paths import enumerate_paths, apply_constraint, survival_stats
 
 OUT = Path("results/figures")
 OUT_CSV = Path("results/tables")
-TTL = "data/raw/qoyllurity.ttl"
+from ritualdag.loader import DEFAULT_TTL
+TTL = DEFAULT_TTL
 
 print("=" * 60)
 print("ETAPA 04 — Robustez del espacio de caminos")
@@ -30,8 +35,8 @@ print("=" * 60)
 g, entities = load_ttl(TTL)
 G, frame_events = build_dag(g, entities)
 
-def compute_R(G_tmp, entities, max_length=25):
-    """Helper: enumerate all paths and apply Cq, return stats dict."""
+def compute_R(G_tmp, entities, max_length):
+    """Enumerate source-rooted paths up to max_length edges and apply Cq."""
     all_p = enumerate_paths(G_tmp, max_length=max_length)
     sem_p = apply_constraint(all_p, entities, "Cq")
     stats = survival_stats(all_p, sem_p)
@@ -39,105 +44,104 @@ def compute_R(G_tmp, entities, max_length=25):
     stats["admitted_paths"] = stats.pop("admissible")
     return stats
 
-# --- Baseline ---
-stats_base = compute_R(G, entities, max_length=25)
-R_base = stats_base["R"]
-Om_base = stats_base["total_paths"]
-Om_sem_base = stats_base["admitted_paths"]
-print(f"\nBaseline: |Ω_DAG|={Om_base}, |Ω_sem|={Om_sem_base}, R={R_base:.4f}")
-
-# --- Edge removal sensitivity ---
-print("\n--- Edge removal sensitivity ---")
-records = []
-edges = list(G.edges(data=True))
-for u, v, data in edges:
-    G_tmp = G.copy()
-    G_tmp.remove_edge(u, v)
-    try:
-        stats_tmp = compute_R(G_tmp, entities, max_length=25)
-        R_tmp = stats_tmp["R"]
-        Om_tmp = stats_tmp["total_paths"]
-        Om_sem_tmp = stats_tmp["admitted_paths"]
-    except Exception:
-        R_tmp = float("nan")
-        Om_tmp = 0
-        Om_sem_tmp = 0
-    records.append({
-        "edge_u": u,
-        "edge_v": v,
-        "provenance": data.get("provenance", "unknown"),
-        "Om_DAG": Om_tmp,
-        "Om_sem": Om_sem_tmp,
-        "R": R_tmp,
-        "delta_R": R_tmp - R_base if not np.isnan(R_tmp) else float("nan"),
-    })
-
-df_edges = pd.DataFrame(records)
-df_edges.to_csv(OUT_CSV / "04_edge_removal_sensitivity.csv", index=False)
-print(f"  Edge removal: {len(df_edges)} edges tested")
-print(f"  R range after removal: [{df_edges['R'].min():.4f}, {df_edges['R'].max():.4f}]")
-print(f"  Mean delta_R: {df_edges['delta_R'].mean():.4f} ± {df_edges['delta_R'].std():.4f}")
+# L_ARTICLE: truncation used in the manuscript.
+# L_FULL: longest path in the DAG -> complete (untruncated) path space.
+import networkx as nx
+L_ARTICLE = 15
+L_FULL = nx.dag_longest_path_length(G)
 
 # --- Length sweep ---
-print("\n--- Length sweep (ℓ_max = 10..30) ---")
+print("\n--- Length sweep (ℓ_max = 1..30) ---")
 length_records = []
-for lmax in range(10, 31):
-    stats_l = compute_R(G, entities, max_length=lmax)
-    length_records.append({
-        "lmax": lmax,
-        "Om_DAG": stats_l["total_paths"],
-        "Om_sem": stats_l["admitted_paths"],
-        "R": stats_l["R"],
-    })
+for lmax in range(1, 31):
+    st = compute_R(G, entities, max_length=lmax)
+    length_records.append({"lmax": lmax, "Om_DAG": st["total_paths"],
+                           "Om_sem": st["admitted_paths"], "R": st["R"]})
 df_len = pd.DataFrame(length_records)
 df_len.to_csv(OUT_CSV / "04_length_sweep.csv", index=False)
 print(df_len.to_string(index=False))
 
-# --- Figure: edge-removal histogram ---
-fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+# --- Edge removal sensitivity at both truncations ---
+baselines, edge_summ, edge_tables = {}, {}, []
+for L in (L_ARTICLE, L_FULL):
+    st0 = compute_R(G, entities, max_length=L)
+    R0 = st0["R"]
+    baselines[L] = {"Om_DAG": int(st0["total_paths"]),
+                    "Om_sem": int(st0["admitted_paths"]), "R": float(R0)}
+    print(f"\n--- Edge removal at L={L}: baseline |Ω0|={st0['total_paths']}, "
+          f"|Ω_phase|={st0['admitted_paths']}, R={R0:.4f} ---")
+    recs = []
+    for u, v, data in G.edges(data=True):
+        G_tmp = G.copy()
+        G_tmp.remove_edge(u, v)
+        st = compute_R(G_tmp, entities, max_length=L)
+        recs.append({"L": L, "edge_u": u, "edge_v": v,
+                     "provenance": data.get("provenance", "unknown"),
+                     "Om_DAG": st["total_paths"], "Om_sem": st["admitted_paths"],
+                     "R": st["R"], "delta_R": st["R"] - R0})
+    d = pd.DataFrame(recs)
+    edge_tables.append(d)
+    edge_summ[L] = {
+        "n_edges": int(len(d)),
+        "R_min": float(d["R"].min()), "R_max": float(d["R"].max()),
+        "R_mean": float(d["R"].mean()), "R_std": float(d["R"].std()),
+        "delta_R_mean": float(d["delta_R"].mean()),
+        "max_abs_delta_R": float(d["delta_R"].abs().max()),
+        "n_edges_abs_delta_R_gt_0.05": int((d["delta_R"].abs() > 0.05).sum()),
+        "n_edges_R_below_0.5": int((d["R"] < 0.5).sum()),
+    }
+    print(f"  R range after removal: [{d['R'].min():.4f}, {d['R'].max():.4f}]; "
+          f"max |ΔR| = {d['delta_R'].abs().max():.4f}; "
+          f"edges with |ΔR|>0.05: {edge_summ[L]['n_edges_abs_delta_R_gt_0.05']}/{len(d)}")
 
+df_edges = pd.concat(edge_tables, ignore_index=True)
+df_edges.to_csv(OUT_CSV / "04_edge_removal_sensitivity.csv", index=False)
+
+# --- Figure ---
+fig, axes = plt.subplots(1, 2, figsize=(10, 4))
 ax = axes[0]
-valid_R = df_edges["R"].dropna()
-ax.hist(valid_R, bins=15, color="#4393c3", edgecolor="white", alpha=0.85)
-ax.axvline(R_base, color="#d6604d", lw=2, linestyle="--", label=f"Empirical R={R_base:.3f}")
+for L, col in ((L_ARTICLE, "#4393c3"), (L_FULL, "#762a83")):
+    d = df_edges[df_edges["L"] == L]
+    ax.hist(d["R"], bins=15, color=col, edgecolor="white", alpha=0.6, label=f"L={L}")
+    ax.axvline(baselines[L]["R"], color=col, lw=2, linestyle="--")
 ax.set_xlabel("R after single edge removal")
 ax.set_ylabel("Count")
-ax.set_title("Edge-removal sensitivity")
+ax.set_title("Edge-removal sensitivity (dashed: intact DAG)")
 ax.legend(fontsize=9)
 
 ax = axes[1]
-ax.plot(df_len["lmax"], df_len["R"], "o-", color="#4393c3", markersize=5)
-ax.axhline(R_base, color="#d6604d", lw=1.5, linestyle="--", alpha=0.7, label=f"R={R_base:.3f} (ℓ_max=25)")
+ax.plot(df_len["lmax"], df_len["R"], "o-", color="#4393c3", markersize=4, label="R(ℓ_max)")
+ax.axvline(L_ARTICLE, color="gray", lw=1, linestyle=":", label=f"article L={L_ARTICLE}")
+ax.axvline(L_FULL, color="#762a83", lw=1, linestyle=":", label=f"longest path L={L_FULL}")
 ax.set_xlabel("Max path length ℓ_max")
-ax.set_ylabel("R (global)")
-ax.set_title("R vs maximum path length")
-ax.legend(fontsize=9)
-
+ax.set_ylabel("R = |Ω_phase| / |Ω0|")
+ax.set_title("R depends on the truncation length")
+ax.legend(fontsize=8)
 plt.tight_layout()
 fig.savefig(OUT / "04_robustness.pdf", bbox_inches="tight")
 fig.savefig(OUT / "04_robustness.png", dpi=150, bbox_inches="tight")
 plt.close(fig)
-print(f"\n  Saved: 04_robustness.pdf/.png")
+print("\n  Saved: 04_robustness.pdf/.png")
 
-# --- Summary report ---
+om_sem_ge9 = df_len[df_len["lmax"] >= 9]["Om_sem"]
 report = {
     "stage": "04_path_robustness",
-    "baseline": {"Om_DAG": Om_base, "Om_sem": Om_sem_base, "R": R_base},
-    "edge_removal": {
-        "n_edges": len(df_edges),
-        "R_min": float(df_edges["R"].min()),
-        "R_max": float(df_edges["R"].max()),
-        "R_mean": float(df_edges["R"].mean()),
-        "R_std": float(df_edges["R"].std()),
-        "delta_R_mean": float(df_edges["delta_R"].mean()),
-    },
+    "L_article": L_ARTICLE,
+    "L_full": int(L_FULL),
+    "baseline": {str(k): v for k, v in baselines.items()},
+    "edge_removal": {str(k): v for k, v in edge_summ.items()},
     "length_sweep": {
-        "lmax_range": [10, 30],
-        "R_at_lmax_25": float(df_len[df_len["lmax"] == 25]["R"].iloc[0]),
-        "R_stable_above_lmax_9": bool((df_len[df_len["lmax"] >= 10]["R"] == R_base).all()),
+        "lmax_range": [1, 30],
+        "R_at_L_article": float(df_len.loc[df_len["lmax"] == L_ARTICLE, "R"].iloc[0]),
+        "R_at_L_full": float(df_len.loc[df_len["lmax"] == L_FULL, "R"].iloc[0]),
+        "R_min_over_sweep": float(df_len["R"].min()),
+        "R_max_over_sweep_lmax_ge_9": float(df_len.loc[df_len["lmax"] >= 9, "R"].max()),
+        "Om_phase_constant_for_lmax_ge_9": bool(om_sem_ge9.nunique() == 1),
+        "Om_phase_value_for_lmax_ge_9": int(om_sem_ge9.iloc[0]),
+        "R_independent_of_lmax": bool(df_len.loc[df_len["lmax"] >= 9, "R"].nunique() == 1),
     },
 }
-with open(OUT_CSV / "04_robustness_report.json", "w") as f:
+with open(OUT_CSV / "04_robustness_report.json", "w", encoding="utf-8") as f:
     json.dump(report, f, indent=2)
 
 print("\n" + "=" * 60)

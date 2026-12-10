@@ -1,0 +1,3 @@
+model,L,n_perm,R_empirical,R_mean,R_std,z_score,p_value,n_exceeding
+null_A,25,200,0.2099,0.0188,0.0171,11.20,0.0050,0
+null_B,25,2000,0.2099,0.0953,0.0109,10.48,0.0005,0

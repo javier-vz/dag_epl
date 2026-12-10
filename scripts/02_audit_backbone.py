@@ -19,9 +19,8 @@ from ritualdag.dag import build_dag, dag_stats
 import networkx as nx
 
 DATA_RAW = ROOT / "data" / "raw"
-TTL_PATH = DATA_RAW / "qoyllurity.ttl"
-if not TTL_PATH.exists():
-    TTL_PATH = DATA_RAW / "Qoyllurity.ttl"
+from ritualdag.loader import DEFAULT_TTL
+TTL_PATH = DEFAULT_TTL
 
 OUT_T = ROOT / "results" / "tables"
 OUT_T.mkdir(parents=True, exist_ok=True)
@@ -37,17 +36,22 @@ g, entities = load_ttl(TTL_PATH)
 # ─── Node inventory ──────────────────────────────────────────────────────────
 print("\n--- Nodes with temporal attributes ---")
 temporal_issues = []
-for eid, ent in entities.items():
+for eid, ent in sorted(entities.items()):
     if not (ent["is_event"] or ent["is_frame"]):
         continue
     issues = []
-    if ent["is_event"] and ent.get("frame") is None:
-        issues.append("no_frame_assigned")
-    if ent["is_event"] and ent.get("order") is None:
-        issues.append("no_order_q")
-    if ent["is_frame"] and ent.get("frame_order") is None:
-        issues.append("no_frame_order_f")
-    # multiple frame check
+    # The 7 frames are also typed EventoRitual; they are positioned by
+    # tieneOrden (f), not by frame membership or tieneOrdenEvento (q).
+    if ent["is_frame"]:
+        if ent.get("frame_order") is None:
+            issues.append("frame_without_tieneOrden")
+    else:
+        if not ent.get("frames"):
+            issues.append("event_in_no_frame")
+        if ent.get("order") is None:
+            issues.append("event_without_tieneOrdenEvento")
+        if len(ent.get("frames", [])) > 1:
+            issues.append("event_in_multiple_frames:" + ",".join(ent["frames"]))
     if issues:
         temporal_issues.append({"node": eid, "issues": "|".join(issues),
                                  "is_dual": ent["is_dual"],
@@ -101,22 +105,23 @@ for rel, cnt in sorted(provenance_counts.items()):
 
 # ─── Save CSVs ───────────────────────────────────────────────────────────────
 # 02_nodes.csv
-with open(OUT_T / "02_nodes.csv", "w", newline="") as f:
+with open(OUT_T / "02_nodes.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["node_id","is_event","is_place","is_dual","is_frame",
-                "frame","order_q","frame_order_f","types","issues"])
+                "frame","all_frames","order_q","frame_order_f","types","issues"])
     for n in G.nodes():
         ent = entities.get(n, {})
         issues = [x["issues"] for x in temporal_issues if x["node"] == n]
         w.writerow([n, ent.get("is_event"), ent.get("is_place"),
                     ent.get("is_dual"), ent.get("is_frame"),
-                    ent.get("frame"), ent.get("order"), ent.get("frame_order"),
+                    ent.get("frame"), "|".join(ent.get("frames", [])),
+                    ent.get("order"), ent.get("frame_order"),
                     "|".join(sorted(ent.get("types", set()))),
                     issues[0] if issues else ""])
 print("  Saved: 02_nodes.csv")
 
 # 02_edges_with_provenance.csv
-with open(OUT_T / "02_edges_with_provenance.csv", "w", newline="") as f:
+with open(OUT_T / "02_edges_with_provenance.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["source","target","rel","src_frame","tgt_frame","src_order","tgt_order"])
     for u, v, d in G.edges(data=True):
@@ -127,7 +132,7 @@ with open(OUT_T / "02_edges_with_provenance.csv", "w", newline="") as f:
 print("  Saved: 02_edges_with_provenance.csv")
 
 # 02_cycles.csv
-with open(OUT_T / "02_cycles.csv", "w", newline="") as f:
+with open(OUT_T / "02_cycles.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["cycle_index","edge_sequence"])
     for i, c in enumerate(cycles_raw):
@@ -135,7 +140,7 @@ with open(OUT_T / "02_cycles.csv", "w", newline="") as f:
 print("  Saved: 02_cycles.csv")
 
 # 02_temporal_attribute_issues.csv
-with open(OUT_T / "02_temporal_attribute_issues.csv", "w", newline="") as f:
+with open(OUT_T / "02_temporal_attribute_issues.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["node","issues","is_dual","frame","order","frame_order"])
     for x in temporal_issues:
@@ -144,7 +149,7 @@ with open(OUT_T / "02_temporal_attribute_issues.csv", "w", newline="") as f:
 print("  Saved: 02_temporal_attribute_issues.csv")
 
 # Validation files for human review
-with open(VAL / "temporal_validation.csv", "w", newline="") as f:
+with open(VAL / "temporal_validation.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["node","issue","description","decision","evidence","notes"])
     for x in temporal_issues:
@@ -153,7 +158,7 @@ with open(VAL / "temporal_validation.csv", "w", newline="") as f:
                     "PENDING", "", ""])
 print("  Saved: data/validation/temporal_validation.csv")
 
-with open(VAL / "edge_validation.csv", "w", newline="") as f:
+with open(VAL / "edge_validation.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["source","target","rel","computational_basis",
                 "ethnographic_validation","decision","evidence","notes"])
@@ -168,15 +173,63 @@ with open(VAL / "edge_validation.csv", "w", newline="") as f:
         w.writerow([u, v, rel, comp_basis, "PENDING", "", "", ""])
 print("  Saved: data/validation/edge_validation.csv")
 
-# Cycle resolution sensitivity
-with open(OUT_T / "02_cycle_resolution_sensitivity.csv", "w", newline="") as f:
-    w = csv.writer(f)
-    w.writerow(["resolution_strategy","edges_removed","resulting_dag","note"])
-    w.writerow(["remove_last_cycle_edge", str(cycles_raw),
-                str(nx.is_directed_acyclic_graph(G)),
-                "Default: remove last edge of detected cycle"])
-    w.writerow(["manual_review_needed", "", "PENDING",
-                "Ethnographic validation required for cycle edges"])
+# ─── Cycle resolution sensitivity ────────────────────────────────────────────
+# The raw graph has one cycle (Lomada_2025 is the last event of frames 5 and 6).
+# Any of its three edges can be dropped. The original scripts dropped
+# nx.find_cycle(G)[-1], which depends on PYTHONHASHSEED. Here every option is
+# computed with the same pipeline, so the dependence of the headline numbers
+# on this undocumented choice is explicit.
+import numpy as np
+from ritualdag.dag import CYCLE_EDGES, ARTICLE_CYCLE_BREAK
+from ritualdag.paths import enumerate_paths, C_f, C_q, survival_stats
+from ritualdag.nullmodels import permute_attributes_global, permute_order_within_frames
+
+N_NULL_A, N_NULL_B = 200, 500
+ok = lambda p, e: C_f(p, e) and C_q(p, e)
+print("\n--- Cycle resolution sensitivity (all three options) ---")
+rows = []
+for edge in CYCLE_EDGES:
+    Gc, fe_c = build_dag(g, entities, drop_edges=[edge])
+    st = dag_stats(Gc)
+    L_full = nx.dag_longest_path_length(Gc)
+    nodes_c = list(Gc.nodes())
+    for L in sorted({15, L_full}):
+        P = enumerate_paths(Gc, max_length=L)
+        S = [p for p in P if ok(p, entities)]
+        sv = survival_stats(P, S)
+        R = len(S) / len(P)
+        RA = np.array([sum(ok(p, permute_attributes_global(entities, nodes_c, seed=42 + i))
+                           for p in P) / len(P) for i in range(N_NULL_A)])
+        RB = np.array([sum(ok(p, permute_order_within_frames(entities, nodes_c, fe_c, seed=100 + i))
+                           for p in P) / len(P) for i in range(N_NULL_B)])
+        row = {
+            "dropped_edge": f"{edge[0]} -> {edge[1]}",
+            "dropped_edge_rel": G_raw.edges[edge].get("rel"),
+            "reproduces_article_config": edge == ARTICLE_CYCLE_BREAK,
+            "V": st["n_nodes"], "E": st["n_edges"],
+            "sources": st["n_sources"], "sinks": st["n_sinks"],
+            "longest_path": L_full, "L": L,
+            "Om_0": len(P), "Om_phase": len(S), "R": round(R, 4),
+            "onset_length": sv["onset_length"], "absorbing_length": sv["absorbing_length"],
+            "nullA_R_mean": round(RA.mean(), 4),
+            "nullA_z": round((R - RA.mean()) / (RA.std() + 1e-12), 2),
+            "nullA_p": round((np.sum(RA >= R) + 1) / (N_NULL_A + 1), 4),
+            "nullB_R_mean": round(RB.mean(), 4),
+            "nullB_z": round((R - RB.mean()) / (RB.std() + 1e-12), 2),
+            "nullB_p": round((np.sum(RB >= R) + 1) / (N_NULL_B + 1), 4),
+        }
+        rows.append(row)
+        print(f"  drop {edge[0]}->{edge[1]} [{row['dropped_edge_rel']}] L={L}: "
+              f"V={row['V']} E={row['E']} src={row['sources']} sink={row['sinks']} "
+              f"longest={L_full} |Ω0|={len(P)} |Ωphase|={len(S)} R={R:.4f} "
+              f"onset={sv['onset_length']} abs={sv['absorbing_length']} "
+              f"zA={row['nullA_z']} zB={row['nullB_z']}"
+              + ("   <- article" if edge == ARTICLE_CYCLE_BREAK else ""))
+
+with open(OUT_T / "02_cycle_resolution_sensitivity.csv", "w", newline="", encoding="utf-8") as f:
+    w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+    w.writeheader()
+    w.writerows(rows)
 print("  Saved: 02_cycle_resolution_sensitivity.csv")
 
 print(f"\n{'='*60}")

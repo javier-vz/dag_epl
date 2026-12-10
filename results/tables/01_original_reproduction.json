@@ -1,7 +1,7 @@
 {
   "ttl_triples": 746,
-  "n_individuals": 75,
-  "n_events": 35,
+  "n_individuals": 74,
+  "n_events": 28,
   "n_frames": 7,
   "n_dual": 5,
   "dag_nodes": 35,
@@ -31,12 +31,7 @@
   },
   "onset_length": 8,
   "absorbing_length": 9,
-  "beta_star_Cv": 0.9554777388694347,
+  "beta_star_Cv": 1.0355177588794398,
   "dH0": 0.9279867716373467,
-  "discrepancies": {
-    "events_in_frames": {
-      "claimed": 28,
-      "found": 35
-    }
-  }
+  "discrepancies": {}
 }

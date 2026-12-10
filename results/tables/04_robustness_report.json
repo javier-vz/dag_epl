@@ -1,24 +1,54 @@
 {
   "stage": "04_path_robustness",
+  "L_article": 15,
+  "L_full": 25,
   "baseline": {
-    "Om_DAG": 81,
-    "Om_sem": 17,
-    "R": 0.20987654320987653
+    "15": {
+      "Om_DAG": 43,
+      "Om_sem": 17,
+      "R": 0.3953488372093023
+    },
+    "25": {
+      "Om_DAG": 81,
+      "Om_sem": 17,
+      "R": 0.20987654320987653
+    }
   },
   "edge_removal": {
-    "n_edges": 35,
-    "R_min": 0.2,
-    "R_max": 0.4772727272727273,
-    "R_mean": 0.2807130568773575,
-    "R_std": 0.07999887236557897,
-    "delta_R_mean": 0.07083651366748098
+    "15": {
+      "n_edges": 35,
+      "R_min": 0.25806451612903225,
+      "R_max": 0.5384615384615384,
+      "R_mean": 0.3930637045827401,
+      "R_std": 0.06500026804569407,
+      "delta_R_mean": -0.002285132626562236,
+      "max_abs_delta_R": 0.14311270125223613,
+      "n_edges_abs_delta_R_gt_0.05": 14,
+      "n_edges_R_below_0.5": 32
+    },
+    "25": {
+      "n_edges": 35,
+      "R_min": 0.2,
+      "R_max": 0.4772727272727273,
+      "R_mean": 0.28071305687735754,
+      "R_std": 0.07999887236557897,
+      "delta_R_mean": 0.07083651366748098,
+      "max_abs_delta_R": 0.26739618406285076,
+      "n_edges_abs_delta_R_gt_0.05": 19,
+      "n_edges_R_below_0.5": 35
+    }
   },
   "length_sweep": {
     "lmax_range": [
-      10,
+      1,
       30
     ],
-    "R_at_lmax_25": 0.20987654320987653,
-    "R_stable_above_lmax_9": false
+    "R_at_L_article": 0.3953488372093023,
+    "R_at_L_full": 0.20987654320987653,
+    "R_min_over_sweep": 0.20987654320987653,
+    "R_max_over_sweep_lmax_ge_9": 0.85,
+    "Om_phase_constant_for_lmax_ge_9": true,
+    "Om_phase_value_for_lmax_ge_9": 17,
+    "R_independent_of_lmax": false
   }
 }

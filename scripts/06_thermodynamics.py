@@ -7,7 +7,11 @@ Identifies β* at Cv peak, entropy inflection, ΔH<5% criterion.
 Plots canonical EPL-style thermodynamic figure.
 """
 import sys
-sys.path.insert(0, "src")
+from pathlib import Path as _P
+import os as _os
+_ROOT = _P(__file__).resolve().parent.parent
+sys.path.insert(0, str(_ROOT / "src"))
+_os.chdir(_ROOT)
 import json
 import numpy as np
 import pandas as pd
@@ -24,7 +28,8 @@ from ritualdag.energy import path_energy, thermodynamic_curves, DEFAULT_PARAMS
 
 OUT = Path("results/figures")
 OUT_CSV = Path("results/tables")
-TTL = "data/raw/qoyllurity.ttl"
+from ritualdag.loader import DEFAULT_TTL
+TTL = DEFAULT_TTL
 
 print("=" * 60)
 print("ETAPA 06 — Termodinámica del ensamble")
@@ -71,7 +76,7 @@ print(f"  β* (entropy inflection):   {beta_inflection:.4f}")
 print(f"  β* (ΔH < 5% criterion):    {beta_absorbed:.4f}")
 print(f"  S(β→0):                    {H_0:.4f} nats")
 print(f"  S(β→∞):                    {H_inf:.4f} nats")
-print(f"  ΔH₀:                       {delta_H_total:.4f} nats")
+print(f"  S(β_min) − S(β_max) on Ω0: {delta_H_total:.4f} nats  (≈ ΔH₀ only as β_max → ∞)")
 print(f"  Cv_max:                    {Cv[idx_cv_peak]:.4f}")
 
 # Save full thermo table
@@ -173,7 +178,7 @@ report = {
     "delta_H_0": float(delta_H_total),
     "Cv_max": float(Cv[idx_cv_peak]),
 }
-with open(OUT_CSV / "06_thermodynamics_report.json", "w") as f:
+with open(OUT_CSV / "06_thermodynamics_report.json", "w", encoding="utf-8") as f:
     json.dump(report, f, indent=2)
 
 print("\n" + "=" * 60)

@@ -1,132 +1,87 @@
 # ritual-dag-epl-reanalysis
 
-Computational reanalysis of the EPL submission  
-*"Phase-coherence constraints and path-space contraction in a ritual knowledge graph"*
+Computational reanalysis for the EPL resubmission
+*"Phase-coherence constraints and path-space contraction in a ritual knowledge graph"*.
+It reproduces every number in the manuscript, tests its robustness, and documents
+what still needs ethnographic validation.
 
-This repository provides reproducible evidence addressing all reviewer comments
-(R1.1–R1.5, R2.1–R2.9, R2.G) on the EPL resubmission.
+## Install and run
 
----
-
-## Quick start
+Windows (Anaconda Prompt), macOS or Linux, from the repository folder:
 
 ```bash
-# 1. Install dependencies
-pip install -e ".[dev]" --break-system-packages
-# or: conda env create -f environment.yml && conda activate ritualdag
+# Option A — conda environment (recommended)
+conda env create -f environment.yml
+conda activate ritualdag
 
-# 2. Run all analysis stages
+# Option B — into the current environment
+pip install -e ".[dev]"
+
+# Run the 9 stages (~1.5 min) and the tests
 python scripts/run_all.py
-
-# 3. Run test suite
-pytest tests/ -v
+python -m pytest tests -q
 ```
 
----
+Installation is optional: the scripts locate `src/` by themselves, so having the
+dependencies (`rdflib networkx numpy scipy matplotlib pandas pytest`) is enough.
+A single stage runs with `python scripts/run_all.py --stages 7`.
 
-## Repository structure
+## Main findings
+
+**Reproduction.** In the article configuration all published values are reproduced:
+746 triples, 74 individuals, 28 events, 7 frames, 5 dual nodes; |V| = |E| = 35,
+2 sources, 3 sinks, longest path 25; |Ω₀| = 43, |Ω_phase| = 17, R = 0.3953 at L = 15;
+ℓ_on = 8, ℓ_abs = 9; β* (C_v) = 1.04, ΔH₀ = 0.928 nats.
+
+**The original analysis was not deterministic.** The single cycle in the temporal
+graph (caused by `Lomada_2025` belonging to two frames) was broken by
+`nx.find_cycle(G)[-1]`, whose result depends on Python's hash seed. Run on the
+same TTL, the original `dag_deep_analysis.py` gives 43/17 paths and β* = 1.031 with
+one seed, and 50/19 paths and β* = 1.182 with another. This pipeline is
+deterministic and computes all three possible cycle breaks:
+
+| Edge removed | \|Ω₀\| | \|Ω_phase\| | R (L = 15) | ℓ_on | z Null A | z Null B |
+|---|---|---|---|---|---|---|
+| Lomada_2025 → CantoQespiCruz_2025 | 50 | 19 | 0.380 | 3 | 9.6 | 9.0 |
+| CantoQespiCruz_2025 → Escalerachayoq | 50 | 18 | 0.360 | 2 | 8.7 | 6.3 |
+| Escalerachayoq → Lomada_2025 (article) | 43 | 17 | 0.395 | 8 | 11.2 | 10.7 |
+
+**Robust:** the contraction is significant against both null models in every
+configuration and at every truncation length; ℓ_abs = 9; C_q is the only active
+constraint.
+**Not robust:** R depends on L (0.395 at L = 15, 0.210 over the full path space)
+and on single edges (14/35 edges move it by > 0.05). The onset ℓ_on = 8 exists only
+in the article's cycle break. β* is set by λ_q; λ_f has no effect.
+
+Null models (article configuration, L = 15):
+
+| Model | R̄ null | z | p | permutations ≥ R |
+|---|---|---|---|---|
+| Null A — global permutation of f, q (N = 200) | 0.036 ± 0.032 | 11.20 | 0.005 | 0 |
+| Null B — q permuted within frames (N = 2000) | 0.180 ± 0.021 | 10.48 | 0.0005 | 0 |
+
+Full detail, per reviewer comment: `results/reports/reviewer_response_matrix.md`.
+Decisions that the computations cannot make: `docs/pending_human_validation.md`.
+
+## Layout
 
 ```
-ritual-dag-epl-reanalysis/
-├── src/ritualdag/           # Python package
-│   ├── loader.py            # RDF/TTL parser
-│   ├── dag.py               # DAG builder
-│   ├── paths.py             # Path enumeration + constraints
-│   ├── energy.py            # Boltzmann energy model
-│   └── nullmodels.py        # Null model implementations
-│
-├── scripts/
-│   ├── 01_reproduce_original.py   # Audit all article values
-│   ├── 02_audit_backbone.py       # DAG topology audit
-│   ├── 03_compare_constraints.py  # C_f/C_q/C_lex comparison
-│   ├── 04_path_robustness.py      # Edge-removal + length sweep
-│   ├── 05_energy_audit.py         # Parameter sensitivity
-│   ├── 06_thermodynamics.py       # Full thermodynamic curves
-│   ├── 07_null_models.py          # Statistical baselines
-│   ├── 08_dual_nodes.py           # Dual-role node analysis
-│   ├── 09_reports.py              # Reviewer response reports
-│   └── run_all.py                 # Master pipeline runner
-│
-├── data/
-│   ├── raw/qoyllurity.ttl         # Original 2025 KG (do not modify)
-│   └── validation/                # Validation tables
-│
-├── results/
-│   ├── figures/                   # PDF + PNG for each stage
-│   ├── tables/                    # CSV + JSON outputs
-│   └── reports/                   # Reviewer response markdown
-│
-├── docs/
-│   ├── reviewer_matrix.md         # Comment → stage mapping
-│   ├── methodological_decisions.md
-│   ├── pending_human_validation.md
-│   └── data_dictionary.md
-│
-├── tests/
-│   └── test_core.py               # 21 unit tests (all pass)
-│
-└── legacy/                        # Original analysis scripts
+src/ritualdag/   loader (TTL pinned by SHA-256), dag, paths, energy (ported from
+                 legacy/dag_deep_analysis.py), nullmodels
+scripts/         01_reproduce_original … 09_reports, run_all.py
+data/raw/        qoyllurity_2025_article.ttl — the only graph read
+data/validation/ tables awaiting human decisions
+results/         tables/, figures/, reports/ (regenerated by run_all.py)
+docs/            reviewer_matrix, methodological_decisions,
+                 pending_human_validation, data_dictionary
+tests/           26 tests: reproduction, determinism, fidelity to legacy code
+legacy/          the original scripts, unchanged
 ```
 
----
+## Integrity rules followed
 
-## Key results (all verified in Stage 01)
-
-| Quantity | Claimed | Found | Status |
-|----------|---------|-------|--------|
-| Triples | 746 | 746 | ✓ |
-| Frames | 7 | 7 | ✓ |
-| DAG \|V\| | 35 | 35 | ✓ |
-| DAG \|E\| | 35 | 35 | ✓ |
-| \|Ω₀\| | 43 | 43 | ✓ |
-| \|Ω_phase\| | 17 | 17 | ✓ |
-| R | 0.395 | 0.3953 | ✓ |
-| ℓ_on | 8 | 8 | ✓ |
-| ℓ_abs | 9 | 9 | ✓ |
-| ΔH₀ | 0.928 nats | 0.928 nats | ✓ |
-
-## Null model results (Stage 07)
-
-| Model | R̄_null | z | p |
-|-------|--------|---|---|
-| Null A (global permutation, N=200) | 0.036 ± 0.031 | 11.43 | 0.005 |
-| Null B (intra-frame, N=2000) | 0.179 ± 0.021 | 10.49 | 0.0005 |
-
-The empirical R=0.395 is statistically exceptional under both null models.
-
----
-
-## Integrity constraints
-
-The following constraints were enforced throughout:
-
-1. No ethnographic evidence, field observations, ritual constraints, or
-   temporal relations have been invented.
-2. Parameters were not selected to produce favourable results.
-3. Negative results (structural redundancy of C_f, small dual-node effect)
-   are reported as-is.
-4. Only the original 2025 TTL file is used (no new KG versions).
-5. Reviewer response comments are not marked resolved until computationally verified.
-
-See `docs/pending_human_validation.md` for items requiring expert review.
-
----
-
-## Reviewer → stage mapping
-
-See `docs/reviewer_matrix.md` for the complete mapping.
-
-The consolidated response matrix is at `results/reports/reviewer_response_matrix.md`.
-
----
-
-## Dependencies
-
-- Python ≥ 3.11
-- rdflib, networkx, numpy, scipy, matplotlib, pandas
-- pytest (for tests)
-
-```bash
-pip install rdflib networkx numpy scipy matplotlib pandas pytest \
-    --break-system-packages
-```
+No ethnographic evidence, temporal relation, field observation or constraint has
+been added. Parameters and null models were not chosen for their effect on the
+results. Only the 2025 article TTL is used. Where a default reproduces the
+article (cycle break, L = 15), the alternatives are computed and reported. The
+reports do not mark any reviewer comment as resolved.

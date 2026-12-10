@@ -1,9 +1,3 @@
 node,issues,is_dual,frame,order,frame_order
-Dia3_LunesAscenso,no_frame_assigned|no_order_q,False,,,3
-Dia4_MartesDescensoYLomada,no_frame_assigned|no_order_q,False,,,5
-VisitaIglesiaCcatcca_2025,no_frame_assigned,False,,5,
-Dia1_SabadoPreparacion,no_frame_assigned|no_order_q,False,,,1
-NocheMartesMiercoles_Lomada,no_frame_assigned|no_order_q,False,,,6
-NocheLunesMartes_Glaciar,no_frame_assigned|no_order_q,False,,,4
-Dia5_MiercolesAlba,no_frame_assigned|no_order_q,False,,,7
-Dia2_DomingoPartida,no_frame_assigned|no_order_q,False,,,2
+Lomada_2025,"event_in_multiple_frames:Dia4_MartesDescensoYLomada,NocheMartesMiercoles_Lomada",True,Dia4_MartesDescensoYLomada,5,
+VisitaIglesiaCcatcca_2025,event_in_no_frame,False,,5,

@@ -12,6 +12,7 @@ def permute_attributes_global(entities: dict, nodes: list, seed: int | None = No
     Returns a NEW entities dict (shallow copy of each node, permuted attributes).
     """
     rng = random.Random(seed)
+    nodes = sorted(nodes)  # deterministic given seed, independent of PYTHONHASHSEED
     fo_nodes = [n for n in nodes if entities.get(n, {}).get("frame_order") is not None]
     o_nodes = [n for n in nodes if entities.get(n, {}).get("order") is not None]
 
@@ -43,10 +44,13 @@ def permute_order_within_frames(entities: dict, nodes: list,
     rng = random.Random(seed)
     perm = {n: dict(entities.get(n, {})) for n in nodes}
 
-    for frame, evs in frame_events.items():
-        event_ids = [e for _, e in evs if e in perm]
-        orders = [entities[e]["order"] for e in event_ids
-                  if entities.get(e, {}).get("order") is not None]
+    for frame in sorted(frame_events):  # deterministic frame order
+        evs = frame_events[frame]
+        # only events that carry an order value take part in the shuffle,
+        # so values and events stay aligned
+        event_ids = sorted(e for _, e in evs
+                           if e in perm and entities.get(e, {}).get("order") is not None)
+        orders = [entities[e]["order"] for e in event_ids]
         if not orders:
             continue
         shuffled = orders[:]

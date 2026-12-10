@@ -24,9 +24,8 @@ from ritualdag.dag import build_dag
 from ritualdag.paths import enumerate_paths, count_by_length, survival_stats, CONSTRAINT_REGISTRY
 
 DATA_RAW = ROOT / "data" / "raw"
-TTL_PATH = DATA_RAW / "qoyllurity.ttl"
-if not TTL_PATH.exists():
-    TTL_PATH = DATA_RAW / "Qoyllurity.ttl"
+from ritualdag.loader import DEFAULT_TTL
+TTL_PATH = DEFAULT_TTL
 
 OUT_T = ROOT / "results" / "tables"
 OUT_F = ROOT / "results" / "figures"
@@ -97,7 +96,7 @@ plt.close()
 print(f"\n  Saved: results/figures/03_constraint_sensitivity.pdf")
 
 # ─── Save CSVs ───────────────────────────────────────────────────────────────
-with open(OUT_T / "03_constraint_comparison.csv", "w", newline="") as f:
+with open(OUT_T / "03_constraint_comparison.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["constraint","total","admitted","rejected","R","onset_l","absorbing_l"])
     for name, res in results.items():
@@ -106,7 +105,7 @@ with open(OUT_T / "03_constraint_comparison.csv", "w", newline="") as f:
 print("  Saved: 03_constraint_comparison.csv")
 
 # 03_constraints_by_length.csv
-with open(OUT_T / "03_constraints_by_length.csv", "w", newline="") as f:
+with open(OUT_T / "03_constraints_by_length.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     header = ["length", "n_total"] + [f"R_l_{name}" for name in constraints]
     w.writerow(header)
@@ -120,7 +119,7 @@ print("  Saved: 03_constraints_by_length.csv")
 # 03_rejected_paths.csv — paths rejected by CfCq
 adm_CfCq = [p for p in all_paths if CONSTRAINT_REGISTRY["CfCq"](p, entities)]
 rejected = [p for p in all_paths if not CONSTRAINT_REGISTRY["CfCq"](p, entities)]
-with open(OUT_T / "03_rejected_paths.csv", "w", newline="") as f:
+with open(OUT_T / "03_rejected_paths.csv", "w", newline="", encoding="utf-8") as f:
     w = csv.writer(f)
     w.writerow(["path_id","length","violates_Cf","violates_Cq","path_str"])
     from ritualdag.paths import C_f, C_q

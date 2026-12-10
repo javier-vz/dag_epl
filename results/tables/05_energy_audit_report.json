@@ -3,15 +3,15 @@
   "default_params": {
     "lambda_q": 2.0,
     "lambda_f": 3.0,
-    "frame_forward_bonus": 0.1,
-    "dual_bonus": 0.3
+    "frame_forward_bonus": 0.2,
+    "dual_bonus": 0.5
   },
   "admitted_energy": {
     "mean": 0.0,
     "std": 0.0
   },
   "rejected_energy": {
-    "mean": 2.7769230769230777,
+    "mean": 2.576923076923077,
     "std": 1.016782254883588
   },
   "parameter_sweep": {
@@ -30,8 +30,8 @@
       5.0
     ],
     "beta_star_range": [
-      0.3511705685618729,
-      5.0
+      0.36789297658862874,
+      4.448160535117057
     ]
   }
 }

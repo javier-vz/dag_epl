@@ -1,9 +1,3 @@
 node,issue,description,decision,evidence,notes
-Dia3_LunesAscenso,no_frame_assigned|no_order_q,Temporal attribute missing or ambiguous,PENDING,,
-Dia4_MartesDescensoYLomada,no_frame_assigned|no_order_q,Temporal attribute missing or ambiguous,PENDING,,
-VisitaIglesiaCcatcca_2025,no_frame_assigned,Temporal attribute missing or ambiguous,PENDING,,
-Dia1_SabadoPreparacion,no_frame_assigned|no_order_q,Temporal attribute missing or ambiguous,PENDING,,
-NocheMartesMiercoles_Lomada,no_frame_assigned|no_order_q,Temporal attribute missing or ambiguous,PENDING,,
-NocheLunesMartes_Glaciar,no_frame_assigned|no_order_q,Temporal attribute missing or ambiguous,PENDING,,
-Dia5_MiercolesAlba,no_frame_assigned|no_order_q,Temporal attribute missing or ambiguous,PENDING,,
-Dia2_DomingoPartida,no_frame_assigned|no_order_q,Temporal attribute missing or ambiguous,PENDING,,
+Lomada_2025,"event_in_multiple_frames:Dia4_MartesDescensoYLomada,NocheMartesMiercoles_Lomada",Temporal attribute missing or ambiguous,PENDING,,
+VisitaIglesiaCcatcca_2025,event_in_no_frame,Temporal attribute missing or ambiguous,PENDING,,
