@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.backends.legacy:build"
+
+[project]
+name = "ritualdag"
+version = "0.1.0"
+description = "Reanalysis of path-space contraction in a ritual knowledge graph"
+requires-python = ">=3.11"
+dependencies = [
+    "rdflib>=7.0",
+    "networkx>=3.2",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "matplotlib>=3.8",
+    "pandas>=2.1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

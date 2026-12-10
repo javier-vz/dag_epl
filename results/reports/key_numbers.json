@@ -1,0 +1,44 @@
+{
+  "graph": {
+    "triples": 746,
+    "individuals": 75,
+    "events": 35,
+    "frames": 7,
+    "dual_nodes": 5
+  },
+  "dag": {
+    "V": 35,
+    "E": 35,
+    "sources": 2,
+    "sinks": 3,
+    "longest_path": 25
+  },
+  "path_space": {
+    "Om_DAG": 43,
+    "Om_sem": 17,
+    "R": 0.3953,
+    "onset_length": 8,
+    "absorbing_length": 9
+  },
+  "null_models": {
+    "Null_A": {
+      "R_mean": 0.0359,
+      "R_std": 0.0314,
+      "z_score": 11.43,
+      "p_value": 0.005
+    },
+    "Null_B": {
+      "R_mean": 0.1793,
+      "R_std": 0.0206,
+      "z_score": 10.49,
+      "p_value": 0.0005
+    }
+  },
+  "thermodynamics": {
+    "beta_star_cv": 0.9600000000000001,
+    "beta_star_inflection": 0.54,
+    "beta_absorbed": 2.5999999999999996,
+    "delta_H_0": 0.9275709717669622,
+    "S_0": 3.7610781769870303
+  }
+}

@@ -1,0 +1,6 @@
+constraint,total,admitted,rejected,R,onset_l,absorbing_l
+none,43,43,0,1.0000,,
+Cf,43,43,0,1.0000,,
+Cq,43,17,26,0.3953,8,9
+CfCq,43,17,26,0.3953,8,9
+Clex,43,43,0,1.0000,,

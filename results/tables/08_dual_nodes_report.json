@@ -1,0 +1,10 @@
+{
+  "stage": "08_dual_nodes",
+  "n_dual_total": 5,
+  "n_dual_in_dag": 5,
+  "beta_star_with_dual": 0.9515719063545152,
+  "beta_star_no_dual": 0.8514046822742476,
+  "delta_beta_star": 0.10016722408026757,
+  "mean_dual_nodes_admitted": 0.11764705882352941,
+  "mean_dual_nodes_rejected": 1.4615384615384615
+}

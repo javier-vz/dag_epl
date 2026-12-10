@@ -1,0 +1,3 @@
+resolution_strategy,edges_removed,resulting_dag,note
+remove_last_cycle_edge,"[[('Lomada_2025', 'CantoQespiCruz_2025'), ('CantoQespiCruz_2025', 'Escalerachayoq'), ('Escalerachayoq', 'Lomada_2025')]]",True,Default: remove last edge of detected cycle
+manual_review_needed,,PENDING,Ethnographic validation required for cycle edges

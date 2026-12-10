@@ -1,0 +1,24 @@
+{
+  "stage": "04_path_robustness",
+  "baseline": {
+    "Om_DAG": 81,
+    "Om_sem": 17,
+    "R": 0.20987654320987653
+  },
+  "edge_removal": {
+    "n_edges": 35,
+    "R_min": 0.2,
+    "R_max": 0.4772727272727273,
+    "R_mean": 0.2807130568773575,
+    "R_std": 0.07999887236557897,
+    "delta_R_mean": 0.07083651366748098
+  },
+  "length_sweep": {
+    "lmax_range": [
+      10,
+      30
+    ],
+    "R_at_lmax_25": 0.20987654320987653,
+    "R_stable_above_lmax_9": false
+  }
+}
