@@ -14,9 +14,16 @@ _os.chdir(_ROOT)
 import json
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+# Figures are optional: if matplotlib cannot be imported, every table is
+# still computed and written, and the reason is printed.
+try:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+except Exception as _mpl_err:
+    plt = None
+    print(f"  [figures skipped] matplotlib unavailable -> "
+          f"{type(_mpl_err).__name__}: {_mpl_err}")
 from pathlib import Path
 
 from ritualdag.loader import load_ttl
@@ -98,30 +105,34 @@ df_edges = pd.concat(edge_tables, ignore_index=True)
 df_edges.to_csv(OUT_CSV / "04_edge_removal_sensitivity.csv", index=False)
 
 # --- Figure ---
-fig, axes = plt.subplots(1, 2, figsize=(10, 4))
-ax = axes[0]
-for L, col in ((L_ARTICLE, "#4393c3"), (L_FULL, "#762a83")):
-    d = df_edges[df_edges["L"] == L]
-    ax.hist(d["R"], bins=15, color=col, edgecolor="white", alpha=0.6, label=f"L={L}")
-    ax.axvline(baselines[L]["R"], color=col, lw=2, linestyle="--")
-ax.set_xlabel("R after single edge removal")
-ax.set_ylabel("Count")
-ax.set_title("Edge-removal sensitivity (dashed: intact DAG)")
-ax.legend(fontsize=9)
+if plt is not None:
+    try:
+        fig, axes = plt.subplots(1, 2, figsize=(10, 4))
+        ax = axes[0]
+        for L, col in ((L_ARTICLE, "#4393c3"), (L_FULL, "#762a83")):
+            d = df_edges[df_edges["L"] == L]
+            ax.hist(d["R"], bins=15, color=col, edgecolor="white", alpha=0.6, label=f"L={L}")
+            ax.axvline(baselines[L]["R"], color=col, lw=2, linestyle="--")
+        ax.set_xlabel("R after single edge removal")
+        ax.set_ylabel("Count")
+        ax.set_title("Edge-removal sensitivity (dashed: intact DAG)")
+        ax.legend(fontsize=9)
 
-ax = axes[1]
-ax.plot(df_len["lmax"], df_len["R"], "o-", color="#4393c3", markersize=4, label="R(ℓ_max)")
-ax.axvline(L_ARTICLE, color="gray", lw=1, linestyle=":", label=f"article L={L_ARTICLE}")
-ax.axvline(L_FULL, color="#762a83", lw=1, linestyle=":", label=f"longest path L={L_FULL}")
-ax.set_xlabel("Max path length ℓ_max")
-ax.set_ylabel("R = |Ω_phase| / |Ω0|")
-ax.set_title("R depends on the truncation length")
-ax.legend(fontsize=8)
-plt.tight_layout()
-fig.savefig(OUT / "04_robustness.pdf", bbox_inches="tight")
-fig.savefig(OUT / "04_robustness.png", dpi=150, bbox_inches="tight")
-plt.close(fig)
-print("\n  Saved: 04_robustness.pdf/.png")
+        ax = axes[1]
+        ax.plot(df_len["lmax"], df_len["R"], "o-", color="#4393c3", markersize=4, label="R(ℓ_max)")
+        ax.axvline(L_ARTICLE, color="gray", lw=1, linestyle=":", label=f"article L={L_ARTICLE}")
+        ax.axvline(L_FULL, color="#762a83", lw=1, linestyle=":", label=f"longest path L={L_FULL}")
+        ax.set_xlabel("Max path length ℓ_max")
+        ax.set_ylabel("R = |Ω_phase| / |Ω0|")
+        ax.set_title("R depends on the truncation length")
+        ax.legend(fontsize=8)
+        plt.tight_layout()
+        fig.savefig(OUT / "04_robustness.pdf", bbox_inches="tight")
+        fig.savefig(OUT / "04_robustness.png", dpi=150, bbox_inches="tight")
+        plt.close(fig)
+        print("\n  Saved: 04_robustness.pdf/.png")
+    except Exception as _fig_err:
+        print(f"  [figures skipped] {type(_fig_err).__name__}: {_fig_err}")
 
 om_sem_ge9 = df_len[df_len["lmax"] >= 9]["Om_sem"]
 report = {

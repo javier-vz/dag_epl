@@ -12,9 +12,16 @@ Implementa y compara 5 variantes de restricciones.
 import sys, csv, json
 from pathlib import Path
 import numpy as np
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+# Figures are optional: if matplotlib cannot be imported, every table is
+# still computed and written, and the reason is printed.
+try:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+except Exception as _mpl_err:
+    plt = None
+    print(f"  [figures skipped] matplotlib unavailable -> "
+          f"{type(_mpl_err).__name__}: {_mpl_err}")
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
@@ -71,29 +78,33 @@ for name, fn in constraints.items():
           f"{ss['R']:6.4f} | {str(ss['onset_length']):5s} | {str(ss['absorbing_length']):6s}")
 
 # ─── Figure ──────────────────────────────────────────────────────────────────
-fig, ax = plt.subplots(figsize=(7, 4))
-colors = {"none": "gray", "Cf": "blue", "Cq": "green", "CfCq": "red", "Clex": "purple"}
-labels = {"none": "No constraint", "Cf": r"$C_f$ (frame mono.)",
-          "Cq": r"$C_q$ (phase mono.)", "CfCq": r"$C_f \wedge C_q$ (article)",
-          "Clex": r"$C_\mathrm{lex}$ (lex order)"}
-for name, res in results.items():
-    Rl = res["R_l"]
-    ls_plot = sorted(Rl.keys())
-    ax.plot(ls_plot, [Rl[l] for l in ls_plot], "o-",
-            color=colors[name], label=labels[name], lw=1.6, ms=5)
+if plt is not None:
+    try:
+        fig, ax = plt.subplots(figsize=(7, 4))
+        colors = {"none": "gray", "Cf": "blue", "Cq": "green", "CfCq": "red", "Clex": "purple"}
+        labels = {"none": "No constraint", "Cf": r"$C_f$ (frame mono.)",
+                  "Cq": r"$C_q$ (phase mono.)", "CfCq": r"$C_f \wedge C_q$ (article)",
+                  "Clex": r"$C_\mathrm{lex}$ (lex order)"}
+        for name, res in results.items():
+            Rl = res["R_l"]
+            ls_plot = sorted(Rl.keys())
+            ax.plot(ls_plot, [Rl[l] for l in ls_plot], "o-",
+                    color=colors[name], label=labels[name], lw=1.6, ms=5)
 
-ax.set_xlabel(r"Path length $\ell$")
-ax.set_ylabel(r"$R_\ell$ (survival ratio)")
-ax.set_ylim(-0.05, 1.08)
-ax.legend(fontsize=8)
-ax.grid(alpha=0.25, linestyle="--")
-ax.spines["top"].set_visible(False)
-ax.spines["right"].set_visible(False)
-fig.tight_layout()
-fig.savefig(OUT_F / "03_constraint_sensitivity.pdf", bbox_inches="tight")
-fig.savefig(OUT_F / "03_constraint_sensitivity.png", dpi=150, bbox_inches="tight")
-plt.close()
-print(f"\n  Saved: results/figures/03_constraint_sensitivity.pdf")
+        ax.set_xlabel(r"Path length $\ell$")
+        ax.set_ylabel(r"$R_\ell$ (survival ratio)")
+        ax.set_ylim(-0.05, 1.08)
+        ax.legend(fontsize=8)
+        ax.grid(alpha=0.25, linestyle="--")
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        fig.tight_layout()
+        fig.savefig(OUT_F / "03_constraint_sensitivity.pdf", bbox_inches="tight")
+        fig.savefig(OUT_F / "03_constraint_sensitivity.png", dpi=150, bbox_inches="tight")
+        plt.close()
+        print(f"\n  Saved: results/figures/03_constraint_sensitivity.pdf")
+    except Exception as _fig_err:
+        print(f"  [figures skipped] {type(_fig_err).__name__}: {_fig_err}")
 
 # ─── Save CSVs ───────────────────────────────────────────────────────────────
 with open(OUT_T / "03_constraint_comparison.csv", "w", newline="", encoding="utf-8") as f:

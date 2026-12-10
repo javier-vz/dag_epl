@@ -7,24 +7,37 @@ what still needs ethnographic validation.
 
 ## Install and run
 
-Windows (Anaconda Prompt), macOS or Linux, from the repository folder:
+**Recommended (Windows/Anaconda, macOS, Linux):** a separate conda environment.
+It leaves your `base` environment untouched.
 
 ```bash
-# Option A — conda environment (recommended)
-conda env create -f environment.yml
+conda env create -f environment.yml      # once, a few minutes
 conda activate ritualdag
-
-# Option B — into the current environment
-pip install -e ".[dev]"
-
-# Run the 9 stages (~1.5 min) and the tests
-python scripts/run_all.py
+python scripts/run_all.py                # 9 stages, about 1.5 min
 python -m pytest tests -q
 ```
 
-Installation is optional: the scripts locate `src/` by themselves, so having the
-dependencies (`rdflib networkx numpy scipy matplotlib pandas pytest`) is enough.
-A single stage runs with `python scripts/run_all.py --stages 7`.
+**Using an existing environment:** the scripts locate `src/` by themselves, so no
+installation is needed if `rdflib networkx numpy scipy pandas matplotlib pytest`
+are present. If you do want the package installed, use `pip install -e . --no-deps`
+so pip does not upgrade packages managed by conda.
+
+`run_all.py` first lists each dependency with its version (or its import error),
+then runs the stages. Every stage writes a log to `results/logs/`, deletes its own
+previous outputs before running, and stage 09 only runs if all earlier stages
+succeeded. A single stage: `python scripts/run_all.py --stages 7`.
+
+### Troubleshooting
+
+- **`matplotlib FAILED -> ...` in the environment check.** All tables are still
+  computed and stages show "OK (figures skipped)"; only the PDF/PNG figures are
+  missing. Anaconda's `base` environment often breaks matplotlib after pip
+  upgrades numpy or one of its compiled dependencies. Either use the separate
+  environment above, or repair base with
+  `conda install --force-reinstall matplotlib numpy contourpy kiwisolver pillow`.
+- **`PermissionError` on a `.pdf`/`.png`.** The file is open in a viewer; close it and rerun.
+- **A stage fails.** The last lines of its log are printed at the end of the run;
+  the full log is in `results/logs/`.
 
 ## Main findings
 

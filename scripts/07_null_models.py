@@ -12,9 +12,16 @@ Implementa Nulo A (permutación global), Nulo B (permutación intra-frame).
 import sys, csv, json, random
 from pathlib import Path
 import numpy as np
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+# Figures are optional: if matplotlib cannot be imported, every table is
+# still computed and written, and the reason is printed.
+try:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+except Exception as _mpl_err:
+    plt = None
+    print(f"  [figures skipped] matplotlib unavailable -> "
+          f"{type(_mpl_err).__name__}: {_mpl_err}")
 from scipy import stats as scipy_stats
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -100,20 +107,24 @@ print(f"  N permutations >= empirical R: {np.sum(R_null_B >= R_emp)}/{N_PERM_NEW
 
 # ─── Figures ─────────────────────────────────────────────────────────────────
 # Figure: Null A histogram
-fig, ax = plt.subplots(figsize=(6, 4))
-ax.hist(R_null_A, bins=25, color="#888888", alpha=0.75, edgecolor="white",
-        label=f"Null A (N={N_PERM_HIST})\nmean={null_A_mean:.3f}±{null_A_std:.3f}")
-ax.axvline(R_emp, color="#c0392b", lw=2.0,
-           label=f"Empirical R={R_emp:.3f}\nz={z_A:.1f}, p={p_A:.4f}")
-ax.set_xlabel("Contraction ratio R")
-ax.set_ylabel("Count")
-ax.legend(fontsize=8)
-ax.spines["top"].set_visible(False)
-ax.spines["right"].set_visible(False)
-fig.tight_layout()
-fig.savefig(OUT_F / "07_null_A_histogram.pdf", bbox_inches="tight")
-fig.savefig(OUT_F / "07_null_A_histogram.png", dpi=150, bbox_inches="tight")
-plt.close()
+if plt is not None:
+    try:
+        fig, ax = plt.subplots(figsize=(6, 4))
+        ax.hist(R_null_A, bins=25, color="#888888", alpha=0.75, edgecolor="white",
+                label=f"Null A (N={N_PERM_HIST})\nmean={null_A_mean:.3f}±{null_A_std:.3f}")
+        ax.axvline(R_emp, color="#c0392b", lw=2.0,
+                   label=f"Empirical R={R_emp:.3f}\nz={z_A:.1f}, p={p_A:.4f}")
+        ax.set_xlabel("Contraction ratio R")
+        ax.set_ylabel("Count")
+        ax.legend(fontsize=8)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        fig.tight_layout()
+        fig.savefig(OUT_F / "07_null_A_histogram.pdf", bbox_inches="tight")
+        fig.savefig(OUT_F / "07_null_A_histogram.png", dpi=150, bbox_inches="tight")
+        plt.close()
+    except Exception as _fig_err:
+        print(f"  [figures skipped] {type(_fig_err).__name__}: {_fig_err}")
 
 # Figure: Null entropy
 H_dag_full = np.array([boltzmann_entropy(all_paths, entities, b) for b in BETAS])
@@ -121,26 +132,37 @@ H_sem_full = np.array([boltzmann_entropy(admissible, entities, b) for b in BETAS
 null_A_H_mean = H_null_A.mean(axis=0)
 null_A_H_std  = H_null_A.std(axis=0)
 
-fig, ax = plt.subplots(figsize=(6, 4))
-ax.plot(BETAS, H_dag_full, "-", color="#2563a8", lw=2,
-        label=r"$H_\beta(\Omega_0)$")
-ax.plot(BETAS, H_sem_full, "-", color="#e05c3a", lw=2,
-        label=r"$H_\beta(\Omega_\mathrm{phase})$")
-ax.plot(BETAS, null_A_H_mean, "--", color="#888888", lw=1.5,
-        label=r"Null mean $\pm$ 1 s.d.")
-ax.fill_between(BETAS, null_A_H_mean - null_A_H_std,
-                null_A_H_mean + null_A_H_std, alpha=0.18, color="#888888")
-ax.set_xlabel(r"Inverse temperature $\beta$")
-ax.set_ylabel(r"$H_\beta$")
-ax.legend(fontsize=8)
-ax.grid(alpha=0.2, linestyle="--")
-ax.spines["top"].set_visible(False)
-ax.spines["right"].set_visible(False)
-fig.tight_layout()
-fig.savefig(OUT_F / "07_null_entropy.pdf", bbox_inches="tight")
-fig.savefig(OUT_F / "07_null_entropy.png", dpi=150, bbox_inches="tight")
-plt.close()
-print(f"\n  Saved figures: 07_null_A_histogram, 07_null_entropy")
+with open(OUT_T / "07_null_entropy_curves.csv", "w", newline="", encoding="utf-8") as f:
+    w = csv.writer(f)
+    w.writerow(["beta", "H_Omega0", "H_Omega_phase", "nullA_H_mean", "nullA_H_std"])
+    for row in zip(BETAS, H_dag_full, H_sem_full, null_A_H_mean, null_A_H_std):
+        w.writerow([f"{x:.6g}" for x in row])
+print("  Saved: 07_null_entropy_curves.csv")
+
+if plt is not None:
+    try:
+        fig, ax = plt.subplots(figsize=(6, 4))
+        ax.plot(BETAS, H_dag_full, "-", color="#2563a8", lw=2,
+                label=r"$H_\beta(\Omega_0)$")
+        ax.plot(BETAS, H_sem_full, "-", color="#e05c3a", lw=2,
+                label=r"$H_\beta(\Omega_\mathrm{phase})$")
+        ax.plot(BETAS, null_A_H_mean, "--", color="#888888", lw=1.5,
+                label=r"Null mean $\pm$ 1 s.d.")
+        ax.fill_between(BETAS, null_A_H_mean - null_A_H_std,
+                        null_A_H_mean + null_A_H_std, alpha=0.18, color="#888888")
+        ax.set_xlabel(r"Inverse temperature $\beta$")
+        ax.set_ylabel(r"$H_\beta$")
+        ax.legend(fontsize=8)
+        ax.grid(alpha=0.2, linestyle="--")
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        fig.tight_layout()
+        fig.savefig(OUT_F / "07_null_entropy.pdf", bbox_inches="tight")
+        fig.savefig(OUT_F / "07_null_entropy.png", dpi=150, bbox_inches="tight")
+        plt.close()
+        print(f"\n  Saved figures: 07_null_A_histogram, 07_null_entropy")
+    except Exception as _fig_err:
+        print(f"  [figures skipped] {type(_fig_err).__name__}: {_fig_err}")
 
 # ─── R_l null ────────────────────────────────────────────────────────────────
 # Compute R_l profile for each Null A permutation
@@ -163,23 +185,35 @@ null_Rl_std  = R_l_null_A.std(axis=0)
 adm_by_len_emp = count_by_length(admissible)
 Rl_emp = [adm_by_len_emp.get(l, 0) / all_by_len[l] for l in lengths]
 
-fig, ax = plt.subplots(figsize=(6, 4))
-ax.plot(lengths, Rl_emp, "o-", color="#1a7a3f", lw=2, ms=6, label="Empirical $R_\\ell$")
-ax.fill_between(lengths, null_Rl_mean - null_Rl_std, null_Rl_mean + null_Rl_std,
-                color="#888888", alpha=0.3, label="Null mean ± 1 s.d.")
-ax.plot(lengths, null_Rl_mean, "--", color="#888888", lw=1.2)
-ax.set_xlabel(r"Path length $\ell$")
-ax.set_ylabel(r"$R_\ell$")
-ax.legend(fontsize=9)
-ax.set_ylim(-0.05, 1.08)
-ax.grid(alpha=0.25, linestyle="--")
-ax.spines["top"].set_visible(False)
-ax.spines["right"].set_visible(False)
-fig.tight_layout()
-fig.savefig(OUT_F / "07_null_Rl.pdf", bbox_inches="tight")
-fig.savefig(OUT_F / "07_null_Rl.png", dpi=150, bbox_inches="tight")
-plt.close()
-print("  Saved: 07_null_Rl.pdf / .png")
+with open(OUT_T / "07_null_Rl_profile.csv", "w", newline="", encoding="utf-8") as f:
+    w = csv.writer(f)
+    w.writerow(["length", "n_paths", "R_l_empirical", "R_l_nullA_mean", "R_l_nullA_std"])
+    for j, l in enumerate(lengths):
+        w.writerow([l, all_by_len[l], f"{Rl_emp[j]:.4f}",
+                    f"{null_Rl_mean[j]:.4f}", f"{null_Rl_std[j]:.4f}"])
+print("  Saved: 07_null_Rl_profile.csv")
+
+if plt is not None:
+    try:
+        fig, ax = plt.subplots(figsize=(6, 4))
+        ax.plot(lengths, Rl_emp, "o-", color="#1a7a3f", lw=2, ms=6, label="Empirical $R_\\ell$")
+        ax.fill_between(lengths, null_Rl_mean - null_Rl_std, null_Rl_mean + null_Rl_std,
+                        color="#888888", alpha=0.3, label="Null mean ± 1 s.d.")
+        ax.plot(lengths, null_Rl_mean, "--", color="#888888", lw=1.2)
+        ax.set_xlabel(r"Path length $\ell$")
+        ax.set_ylabel(r"$R_\ell$")
+        ax.legend(fontsize=9)
+        ax.set_ylim(-0.05, 1.08)
+        ax.grid(alpha=0.25, linestyle="--")
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        fig.tight_layout()
+        fig.savefig(OUT_F / "07_null_Rl.pdf", bbox_inches="tight")
+        fig.savefig(OUT_F / "07_null_Rl.png", dpi=150, bbox_inches="tight")
+        plt.close()
+        print("  Saved: 07_null_Rl.pdf / .png")
+    except Exception as _fig_err:
+        print(f"  [figures skipped] {type(_fig_err).__name__}: {_fig_err}")
 
 # ─── Save CSVs ───────────────────────────────────────────────────────────────
 summary = {

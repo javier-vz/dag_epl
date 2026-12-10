@@ -31,7 +31,8 @@ REQUIRED = [
     "03_constraint_comparison.csv", "04_robustness_report.json", "04_length_sweep.csv",
     "05_energy_parameter_sweep.csv", "05_energy_audit_report.json",
     "06_thermodynamics_report.json", "07_null_model_summary.csv",
-    "07_null_model_summary_full_length.csv", "08_dual_nodes_report.json",
+    "07_null_model_summary_full_length.csv", "07_null_Rl_profile.csv",
+    "08_dual_nodes_report.json",
     "08_dual_node_inventory.csv",
 ]
 missing = [f for f in REQUIRED if not (T / f).exists()]
@@ -54,6 +55,7 @@ r05 = jload("05_energy_audit_report.json")
 r06 = jload("06_thermodynamics_report.json")
 n15 = pd.read_csv(T / "07_null_model_summary.csv").set_index("model")
 nfl = pd.read_csv(T / "07_null_model_summary_full_length.csv").set_index("model")
+rlp = pd.read_csv(T / "07_null_Rl_profile.csv")
 r08 = jload("08_dual_nodes_report.json")
 dual = pd.read_csv(T / "08_dual_node_inventory.csv")
 
@@ -101,6 +103,7 @@ key = {
     "thermodynamics": {"beta_star_cv_01": r01["beta_star_Cv"], "dH0_01": r01["dH0"],
                        **{k: r06[k] for k in ("beta_star_cv", "beta_star_inflection",
                                               "beta_absorbed")}},
+    "R_l_profile_nullA": rlp.to_dict(orient="records"),
     "dual_nodes": r08,
     "reproduction_discrepancies": r01["discrepancies"],
 }
@@ -120,6 +123,10 @@ lsw_rows = "\n".join(f"| {r.lmax} | {r.Om_DAG} | {r.Om_sem} | {f4(r.R)} |"
                      for r in lsw_pick.itertuples())
 
 beta_rows = "\n".join(f"| {lq} | {f2(row['min'])} |" for lq, row in beta_by_lq.iterrows())
+
+rl_rows = "\n".join(f"| {r.length} | {r.n_paths} | {r.R_l_empirical:.2f} | "
+                    f"{r.R_l_nullA_mean:.2f} ± {r.R_l_nullA_std:.2f} |"
+                    for r in rlp.itertuples())
 
 dual_rows = "\n".join(f"| {r.id} | {r.frame} | {r.order} | {r.paths_through} | "
                       f"{r.sem_paths_through} |" for r in dual.itertuples())
@@ -238,7 +245,16 @@ No permutation reaches the empirical R. The z-scores are identical at L = {L_ART
 L = {L_FULL} because every path longer than 15 edges is rejected both empirically and
 under every permutation, so the empirical and null R scale by the same factor.
 p-values are bounded by the number of permutations ((0+1)/(N+1)). The significance
-holds under all three cycle resolutions (§0.2). **Status:** computed.
+holds under all three cycle resolutions (§0.2).
+
+Length-resolved survival R_ℓ, empirical vs Null A (article configuration, L = {L_ART}):
+
+| ℓ | paths of length ℓ | R_ℓ empirical | R_ℓ Null A (mean ± sd) |
+|---|---|---|---|
+{rl_rows}
+
+Most length classes contain only 2–4 paths, so each R_ℓ is a ratio of very small
+counts; compare the profile as a whole, not single values. **Status:** computed.
 
 ### R2.2 — Sensitivity to the topology (single-edge removal)
 | L | R intact | R range after removing one edge | max \\|ΔR\\| | edges with \\|ΔR\\| > 0.05 |

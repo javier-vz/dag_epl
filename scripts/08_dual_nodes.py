@@ -14,9 +14,16 @@ _os.chdir(_ROOT)
 import json
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+# Figures are optional: if matplotlib cannot be imported, every table is
+# still computed and written, and the reason is printed.
+try:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+except Exception as _mpl_err:
+    plt = None
+    print(f"  [figures skipped] matplotlib unavailable -> "
+          f"{type(_mpl_err).__name__}: {_mpl_err}")
 from pathlib import Path
 
 from ritualdag.loader import load_ttl
@@ -97,43 +104,47 @@ print(f"  β* without dual bonus: {beta_star_nodual:.4f}")
 print(f"  Δβ*: {abs(beta_star_base - beta_star_nodual):.4f}")
 
 # --- Figure ---
-fig, axes = plt.subplots(1, 3, figsize=(14, 4))
+if plt is not None:
+    try:
+        fig, axes = plt.subplots(1, 3, figsize=(14, 4))
 
-ax = axes[0]
-ax.scatter(df_paths["path_len"], df_paths["n_dual_nodes"],
-           c=df_paths["admitted"].map({True: "#4393c3", False: "#d6604d"}),
-           alpha=0.6, s=40, edgecolors="none")
-ax.set_xlabel("Path length")
-ax.set_ylabel("# dual nodes in path")
-ax.set_title("Dual node density vs path length")
-from matplotlib.patches import Patch
-legend_els = [Patch(facecolor="#4393c3", label="Admitted (Cq)"),
-              Patch(facecolor="#d6604d", label="Rejected")]
-ax.legend(handles=legend_els, fontsize=8)
+        ax = axes[0]
+        ax.scatter(df_paths["path_len"], df_paths["n_dual_nodes"],
+                   c=df_paths["admitted"].map({True: "#4393c3", False: "#d6604d"}),
+                   alpha=0.6, s=40, edgecolors="none")
+        ax.set_xlabel("Path length")
+        ax.set_ylabel("# dual nodes in path")
+        ax.set_title("Dual node density vs path length")
+        from matplotlib.patches import Patch
+        legend_els = [Patch(facecolor="#4393c3", label="Admitted (Cq)"),
+                      Patch(facecolor="#d6604d", label="Rejected")]
+        ax.legend(handles=legend_els, fontsize=8)
 
-ax = axes[1]
-ax.hist(df_paths[df_paths["admitted"]]["E_dual_component"], bins=10,
-        color="#4393c3", alpha=0.7, label="Admitted", edgecolor="white")
-ax.hist(df_paths[~df_paths["admitted"]]["E_dual_component"], bins=10,
-        color="#d6604d", alpha=0.7, label="Rejected", edgecolor="white")
-ax.set_xlabel("Dual energy component")
-ax.set_ylabel("Count")
-ax.set_title("Dual bonus distribution")
-ax.legend(fontsize=8)
+        ax = axes[1]
+        ax.hist(df_paths[df_paths["admitted"]]["E_dual_component"], bins=10,
+                color="#4393c3", alpha=0.7, label="Admitted", edgecolor="white")
+        ax.hist(df_paths[~df_paths["admitted"]]["E_dual_component"], bins=10,
+                color="#d6604d", alpha=0.7, label="Rejected", edgecolor="white")
+        ax.set_xlabel("Dual energy component")
+        ax.set_ylabel("Count")
+        ax.set_title("Dual bonus distribution")
+        ax.legend(fontsize=8)
 
-ax = axes[2]
-ax.plot(beta_grid, thermo_base["heat_capacity"], "b-", lw=2, label=f"With dual bonus (β*={beta_star_base:.2f})")
-ax.plot(beta_grid, thermo_nodual["heat_capacity"], "r--", lw=2, label=f"No dual bonus (β*={beta_star_nodual:.2f})")
-ax.set_xlabel("β")
-ax.set_ylabel("C_v(β)")
-ax.set_title("C_v sensitivity to dual bonus")
-ax.legend(fontsize=8)
+        ax = axes[2]
+        ax.plot(beta_grid, thermo_base["heat_capacity"], "b-", lw=2, label=f"With dual bonus (β*={beta_star_base:.2f})")
+        ax.plot(beta_grid, thermo_nodual["heat_capacity"], "r--", lw=2, label=f"No dual bonus (β*={beta_star_nodual:.2f})")
+        ax.set_xlabel("β")
+        ax.set_ylabel("C_v(β)")
+        ax.set_title("C_v sensitivity to dual bonus")
+        ax.legend(fontsize=8)
 
-plt.tight_layout()
-fig.savefig(OUT / "08_dual_nodes.pdf", bbox_inches="tight")
-fig.savefig(OUT / "08_dual_nodes.png", dpi=150, bbox_inches="tight")
-plt.close(fig)
-print(f"\n  Saved: 08_dual_nodes.pdf/.png")
+        plt.tight_layout()
+        fig.savefig(OUT / "08_dual_nodes.pdf", bbox_inches="tight")
+        fig.savefig(OUT / "08_dual_nodes.png", dpi=150, bbox_inches="tight")
+        plt.close(fig)
+        print(f"\n  Saved: 08_dual_nodes.pdf/.png")
+    except Exception as _fig_err:
+        print(f"  [figures skipped] {type(_fig_err).__name__}: {_fig_err}")
 
 # Node-level table
 dual_records = []

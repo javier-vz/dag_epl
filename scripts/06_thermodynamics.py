@@ -15,9 +15,16 @@ _os.chdir(_ROOT)
 import json
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+# Figures are optional: if matplotlib cannot be imported, every table is
+# still computed and written, and the reason is printed.
+try:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+except Exception as _mpl_err:
+    plt = None
+    print(f"  [figures skipped] matplotlib unavailable -> "
+          f"{type(_mpl_err).__name__}: {_mpl_err}")
 from pathlib import Path
 from scipy.signal import argrelmax
 
@@ -116,57 +123,61 @@ df_length.to_csv(OUT_CSV / "06_finite_size_thermo.csv", index=False)
 print(df_length.to_string(index=False))
 
 # --- Figures ---
-fig, axes = plt.subplots(2, 2, figsize=(11, 8))
+if plt is not None:
+    try:
+        fig, axes = plt.subplots(2, 2, figsize=(11, 8))
 
-# 1. Entropy S(β)
-ax = axes[0, 0]
-ax.plot(beta_grid, S, "b-", lw=2)
-ax.axvline(beta_star_cv, color="r", lw=1.5, linestyle="--", label=f"β*(Cv)={beta_star_cv:.2f}")
-if not np.isnan(beta_inflection):
-    ax.axvline(beta_inflection, color="g", lw=1.5, linestyle=":", label=f"β*(infl)={beta_inflection:.2f}")
-ax.axhline(H_0, color="gray", lw=1, linestyle="--", alpha=0.5)
-ax.axhline(H_inf, color="gray", lw=1, linestyle="--", alpha=0.5)
-ax.set_xlabel("β (inverse temperature)")
-ax.set_ylabel("S(β) [nats]")
-ax.set_title("Boltzmann entropy S(β)")
-ax.legend(fontsize=8)
+        # 1. Entropy S(β)
+        ax = axes[0, 0]
+        ax.plot(beta_grid, S, "b-", lw=2)
+        ax.axvline(beta_star_cv, color="r", lw=1.5, linestyle="--", label=f"β*(Cv)={beta_star_cv:.2f}")
+        if not np.isnan(beta_inflection):
+            ax.axvline(beta_inflection, color="g", lw=1.5, linestyle=":", label=f"β*(infl)={beta_inflection:.2f}")
+        ax.axhline(H_0, color="gray", lw=1, linestyle="--", alpha=0.5)
+        ax.axhline(H_inf, color="gray", lw=1, linestyle="--", alpha=0.5)
+        ax.set_xlabel("β (inverse temperature)")
+        ax.set_ylabel("S(β) [nats]")
+        ax.set_title("Boltzmann entropy S(β)")
+        ax.legend(fontsize=8)
 
-# 2. Heat capacity Cv(β)
-ax = axes[0, 1]
-ax.plot(beta_grid, Cv, "r-", lw=2)
-ax.axvline(beta_star_cv, color="r", lw=1.5, linestyle="--", alpha=0.6, label=f"β*={beta_star_cv:.2f}")
-ax.set_xlabel("β")
-ax.set_ylabel("C_v(β)")
-ax.set_title("Heat capacity C_v(β)")
-ax.legend(fontsize=8)
+        # 2. Heat capacity Cv(β)
+        ax = axes[0, 1]
+        ax.plot(beta_grid, Cv, "r-", lw=2)
+        ax.axvline(beta_star_cv, color="r", lw=1.5, linestyle="--", alpha=0.6, label=f"β*={beta_star_cv:.2f}")
+        ax.set_xlabel("β")
+        ax.set_ylabel("C_v(β)")
+        ax.set_title("Heat capacity C_v(β)")
+        ax.legend(fontsize=8)
 
-# 3. Mean energy <E>(β)
-ax = axes[1, 0]
-ax.plot(beta_grid, E_mean, "k-", lw=2)
-ax.axvline(beta_star_cv, color="r", lw=1.5, linestyle="--", alpha=0.6, label=f"β*={beta_star_cv:.2f}")
-ax.set_xlabel("β")
-ax.set_ylabel("⟨E⟩(β)")
-ax.set_title("Mean path energy ⟨E⟩(β)")
-ax.legend(fontsize=8)
+        # 3. Mean energy <E>(β)
+        ax = axes[1, 0]
+        ax.plot(beta_grid, E_mean, "k-", lw=2)
+        ax.axvline(beta_star_cv, color="r", lw=1.5, linestyle="--", alpha=0.6, label=f"β*={beta_star_cv:.2f}")
+        ax.set_xlabel("β")
+        ax.set_ylabel("⟨E⟩(β)")
+        ax.set_title("Mean path energy ⟨E⟩(β)")
+        ax.legend(fontsize=8)
 
-# 4. β* by path length (finite-size)
-ax = axes[1, 1]
-valid_L = df_length[df_length["n_paths"] > 1]
-ax.scatter(valid_L["path_length"], valid_L["beta_star_cv"],
-           c=valid_L["n_paths"], cmap="viridis", s=60, zorder=3)
-ax.axhline(beta_star_cv, color="r", lw=1.5, linestyle="--",
-           label=f"Full ensemble β*={beta_star_cv:.2f}", alpha=0.7)
-ax.set_xlabel("Path length L")
-ax.set_ylabel("β*(Cv) for sub-ensemble")
-ax.set_title("Finite-size: β* vs path length")
-ax.legend(fontsize=8)
+        # 4. β* by path length (finite-size)
+        ax = axes[1, 1]
+        valid_L = df_length[df_length["n_paths"] > 1]
+        ax.scatter(valid_L["path_length"], valid_L["beta_star_cv"],
+                   c=valid_L["n_paths"], cmap="viridis", s=60, zorder=3)
+        ax.axhline(beta_star_cv, color="r", lw=1.5, linestyle="--",
+                   label=f"Full ensemble β*={beta_star_cv:.2f}", alpha=0.7)
+        ax.set_xlabel("Path length L")
+        ax.set_ylabel("β*(Cv) for sub-ensemble")
+        ax.set_title("Finite-size: β* vs path length")
+        ax.legend(fontsize=8)
 
-plt.suptitle("Boltzmann Ensemble Thermodynamics — Qoyllur Rit'i DAG", fontsize=11, y=1.01)
-plt.tight_layout()
-fig.savefig(OUT / "06_thermodynamics.pdf", bbox_inches="tight")
-fig.savefig(OUT / "06_thermodynamics.png", dpi=150, bbox_inches="tight")
-plt.close(fig)
-print(f"\n  Saved: 06_thermodynamics.pdf/.png")
+        plt.suptitle("Boltzmann Ensemble Thermodynamics — Qoyllur Rit'i DAG", fontsize=11, y=1.01)
+        plt.tight_layout()
+        fig.savefig(OUT / "06_thermodynamics.pdf", bbox_inches="tight")
+        fig.savefig(OUT / "06_thermodynamics.png", dpi=150, bbox_inches="tight")
+        plt.close(fig)
+        print(f"\n  Saved: 06_thermodynamics.pdf/.png")
+    except Exception as _fig_err:
+        print(f"  [figures skipped] {type(_fig_err).__name__}: {_fig_err}")
 
 report = {
     "stage": "06_thermodynamics",
